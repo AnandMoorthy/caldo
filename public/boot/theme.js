@@ -11,7 +11,7 @@
     };
     var mode = localStorage.getItem("caldo_v2_theme");
     var palette = localStorage.getItem("caldo_v2_palette");
-    if (!palettes[palette]) palette = "classic";
+    if (!palettes[palette]) palette = "ocean";
     if (mode !== "light" && mode !== "dark") {
       mode = "light";
     }

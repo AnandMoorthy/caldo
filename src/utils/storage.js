@@ -1,7 +1,7 @@
 export const STORAGE_KEY = "caldo_v2_tasks";
 export const STREAK_KEY = "caldo_v2_streak";
 export const THEME_KEY = "caldo_v2_theme"; // 'light' | 'dark'
-export const PALETTE_KEY = "caldo_v2_palette"; // palette id, defaults to 'classic'
+export const PALETTE_KEY = "caldo_v2_palette"; // palette id, defaults to 'ocean'
 export const DENSITY_KEY = "caldo_v2_density"; // 'normal' | 'compact' | 'minified'
 export const RECURRENCE_KEY = "caldo_v2_recurring_series";
 export const NOTES_MODE_KEY = "caldo_v2_notes_mode"; // 'edit' | 'preview'
@@ -81,9 +81,9 @@ export function saveThemePreference(theme) {
 
 export function loadPalettePreference() {
   try {
-    return localStorage.getItem(PALETTE_KEY) || "classic";
+    return localStorage.getItem(PALETTE_KEY) || "ocean";
   } catch {
-    return "classic";
+    return "ocean";
   }
 }
 
