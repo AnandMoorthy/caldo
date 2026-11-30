@@ -105,10 +105,12 @@ export const PALETTES = [
   },
 ];
 
+export const DEFAULT_PALETTE_ID = "ocean";
+
 export function isPaletteId(id) {
   return PALETTES.some((palette) => palette.id === id);
 }
 
 export function getPalette(id) {
-  return PALETTES.find((palette) => palette.id === id) || PALETTES[0];
+  return PALETTES.find((palette) => palette.id === id) || PALETTES.find((palette) => palette.id === DEFAULT_PALETTE_ID) || PALETTES[0];
 }

@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useLayoutEffect, useMemo, useState } from "react";
-import { getPalette, isPaletteId } from "./themes";
+import { DEFAULT_PALETTE_ID, getPalette, isPaletteId } from "./themes";
 import { loadPalettePreference, loadThemePreference, savePalettePreference, saveThemePreference } from "./utils/storage";
 
 const ThemeContext = createContext(null);
@@ -25,13 +25,13 @@ export function applyAppearance(mode, paletteId) {
 export function ThemeProvider({ children }) {
   const [mode, setModeState] = useState(() => (typeof window === "undefined" ? "light" : loadThemePreference()));
   const [palette, setPaletteState] = useState(() => {
-    if (typeof window === "undefined") return "classic";
+    if (typeof window === "undefined") return DEFAULT_PALETTE_ID;
     const stored = loadPalettePreference();
-    return isPaletteId(stored) ? stored : "classic";
+    return isPaletteId(stored) ? stored : DEFAULT_PALETTE_ID;
   });
 
   useLayoutEffect(() => {
-    const resolvedPalette = isPaletteId(palette) ? palette : "classic";
+    const resolvedPalette = isPaletteId(palette) ? palette : DEFAULT_PALETTE_ID;
     applyAppearance(mode, resolvedPalette);
     saveThemePreference(mode);
     savePalettePreference(resolvedPalette);
