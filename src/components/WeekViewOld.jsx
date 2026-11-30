@@ -51,7 +51,7 @@ export default function WeekView({
   }, [days, snippets]);
 
   return (
-    <section>
+    <section className="bg-white dark:bg-slate-900 rounded-2xl shadow p-4 border border-transparent dark:border-slate-800">
       <div className="flex items-center justify-between mb-3">
         <div>
           <div className="text-sm text-slate-500 dark:text-slate-400">Week</div>

@@ -137,7 +137,7 @@ export default function DayView({
 
   return (
     <section
-      className="flex flex-col h-full min-h-0"
+      className="bg-white dark:bg-slate-900 rounded-2xl shadow p-4 border border-transparent dark:border-slate-800 flex flex-col h-full min-h-0"
       onTouchStart={isMobile ? onTouchStart : undefined}
       onTouchMove={isMobile ? onTouchMove : undefined}
       onTouchEnd={isMobile ? onTouchEnd : undefined}

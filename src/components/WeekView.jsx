@@ -174,7 +174,7 @@ export default function WeekView({
     .join(" ");
 
   return (
-    <section className="flex flex-col sm:min-h-0 sm:h-full">
+    <section className="bg-white dark:bg-slate-900 rounded-2xl shadow p-4 border border-transparent dark:border-slate-800 flex flex-col sm:min-h-0 sm:h-full">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-3">
         <div>
           <div className="text-sm text-slate-500 dark:text-slate-400">Week</div>

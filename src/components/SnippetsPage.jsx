@@ -117,7 +117,8 @@ export default function SnippetsPage({ repo, user, initialSnippets = [], onOpenE
   }
 
   return (
-    <main>
+    <main className="grid grid-cols-1 gap-4 sm:gap-6">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow p-4 border border-transparent dark:border-slate-800">
         <div className="flex items-center justify-between mb-3">
           <div className="font-semibold flex items-center gap-2">{loading ? <Loader2 size={18} className="animate-spin" /> : <Code2 size={18} />} Snippets</div>
           <button type="button" onClick={onCreateSnippet} className="w-9 h-9 bg-indigo-600 text-white rounded inline-flex items-center justify-center" disabled={!user} title="New snippet">
@@ -171,6 +172,7 @@ export default function SnippetsPage({ repo, user, initialSnippets = [], onOpenE
             <Loader2 size={16} className="animate-spin" /> Loading…
           </div>
         )}
+      </div>
     </main>
   );
 }

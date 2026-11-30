@@ -2672,7 +2672,7 @@ export default function App() {
       <HomeMeshBackground />
       <Sidebar activeTab={activeTab} onChangeTab={setActiveTab} collapsed={sidebarCollapsed} onToggleCollapse={() => setSidebarCollapsed((v) => !v)} />
       <div className={`relative z-10 flex-1 min-w-0 min-h-0 flex flex-col safe-pt ${activeTab === 'home' || activeTab === 'overview' ? 'px-0' : 'px-4 sm:px-6 md:px-10'} ${needsIslandPad ? 'sm:pb-[var(--island-pb)]' : ''}`}>
-      <div className={`mx-auto w-full flex-1 flex flex-col min-h-0 ${activeTab === 'home' || activeTab === 'overview' ? 'gap-0' : 'gap-4 sm:gap-6'}`}>
+      <div className={`${activeTab === 'home' || activeTab === 'overview' ? 'max-w-none' : 'max-w-7xl'} mx-auto w-full flex-1 flex flex-col min-h-0 ${activeTab === 'home' || activeTab === 'overview' ? 'gap-0' : 'gap-4 sm:gap-6'}`}>
         <div className={`flex-shrink-0 w-full sticky top-0 z-40 bg-transparent ${activeTab === 'home' || activeTab === 'overview' ? 'px-3 sm:px-5 md:px-8' : ''}`}>
           <Header
             user={user}
@@ -2741,7 +2741,7 @@ export default function App() {
               snippets={snippetsCache}
             />
 
-            <aside className="flex flex-col md:min-h-0 md:h-full md:overflow-hidden">
+            <aside className="bg-white dark:bg-slate-900 rounded-2xl shadow p-4 border border-transparent dark:border-slate-800 flex flex-col md:min-h-0 md:h-full md:overflow-hidden">
               <div className="flex items-center justify-between mb-4 shrink-0">
                 <div>
                   <div className="text-sm text-slate-500 dark:text-slate-400">Tasks for</div>

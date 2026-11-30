@@ -227,7 +227,8 @@ export default function MomentsPage({ user, onMomentsChanged, initialMoments = [
       : `${moments.length} moments`;
 
   return (
-    <main>
+    <main className="grid grid-cols-1 gap-4 sm:gap-6">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow p-4 border border-transparent dark:border-slate-800">
         <PageSectionHeader
           eyebrow={momentCountLabel}
           title="Moments"
@@ -304,6 +305,7 @@ export default function MomentsPage({ user, onMomentsChanged, initialMoments = [
           )}
         </div>
       )}
+      </div>
 
       {saving && (
         <div className="fixed right-3 z-[55] bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 px-3 py-2 rounded-lg shadow-lg" style={{ bottom: 'calc(var(--content-pb) + 0.5rem)' }}>
