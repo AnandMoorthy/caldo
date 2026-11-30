@@ -11,6 +11,8 @@ import { format } from "date-fns";
 import StyledSnippetPreview from "./StyledSnippetPreview";
 import PageSectionHeader from "./PageSectionHeader.jsx";
 
+// Next Notes features (tags, archive UI, templates, etc.): see ./notes/NOTES_BACKLOG.md
+
 function readCachedNotes() {
   try {
     return sortNotes(normalizeCachedNotes(loadNotesFeedCache()));

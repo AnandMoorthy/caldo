@@ -2572,9 +2572,41 @@ export default function App() {
     return () => window.removeEventListener('caldo:open-journal', openJournalFromReminder);
   }, []);
 
-  // Close drawers when switching tabs to prevent conflicts
+  // Prefetch today's day note for Daily Briefing on Home
+  const briefingDayNotePrefetchRef = useRef(null);
   useEffect(() => {
-    if (activeTab === 'home' || activeTab === 'overview') {
+    if (activeTab !== 'home' || !user) return;
+    const todayKey = keyFor(new Date());
+    if (notesCache.has(todayKey)) {
+      briefingDayNotePrefetchRef.current = todayKey;
+      return;
+    }
+    if (briefingDayNotePrefetchRef.current === todayKey) return;
+    if (!noteRepoRef.current) return;
+    briefingDayNotePrefetchRef.current = todayKey;
+    let cancelled = false;
+    noteRepoRef.current
+      .getDayNote(todayKey)
+      .then((note) => {
+        if (cancelled || !note) return;
+        setNotesCache((prev) => new Map(prev).set(todayKey, note));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, user, notesCache]);
+
+  // Close drawers when switching tabs to prevent conflicts.
+  // Home keeps the day-note drawer available so Daily Briefing can open it in place.
+  useEffect(() => {
+    if (activeTab === 'home') {
+      setShowAdd(false);
+      setShowEdit(false);
+      setShowMissed(false);
+      setSnippetsDrawerOpen(false);
+      setJournalDrawerOpen(false);
+    } else if (activeTab === 'overview') {
       setShowAdd(false);
       setShowEdit(false);
       setShowMissed(false);
@@ -2939,6 +2971,13 @@ export default function App() {
             streak={streak}
             habits={habbits}
             journalToday={(journalsCache || []).find((entry) => entry?.dateKey === keyFor(new Date())) || null}
+            dayNoteContent={(() => {
+              const todayKey = keyFor(new Date());
+              const fromCache = notesCache.get(todayKey)?.content;
+              if (fromCache != null && String(fromCache).trim()) return fromCache;
+              return getDayNoteByKey(todayKey) || '';
+            })()}
+            notes={snippetsCache}
             tasksMap={tasksMap}
             journals={journalsCache}
             moments={momentsCache}
@@ -2947,7 +2986,8 @@ export default function App() {
                 const list = tasksMap[dk] || [];
                 return list.some((item) => item && item.id !== 'day_note');
               }) ||
-              (Array.isArray(habbits) && habbits.length > 0)
+              (Array.isArray(habbits) && habbits.length > 0) ||
+              (Array.isArray(snippetsCache) && snippetsCache.length > 0)
             }
             onChangeTab={setActiveTab}
             onSignIn={signInWithGoogle}
@@ -2971,6 +3011,26 @@ export default function App() {
               const existingForDate = (journalsCache || []).find((entry) => entry?.dateKey === todayKey);
               setJournalDrawerId(existingForDate?.id || '__new__');
               setJournalDrawerOpen(true);
+            }}
+            onOpenDayNote={() => {
+              const today = new Date();
+              setSelectedDate(today);
+              setCursor(today);
+              try { setDraftDayNote(getDayNoteByKey(keyFor(today))); } catch {}
+              setJournalDrawerOpen(false);
+              setSnippetsDrawerOpen(false);
+              setShowNotes(true);
+            }}
+            onOpenNote={(id) => {
+              if (!user) {
+                signInWithGoogle();
+                return;
+              }
+              setJournalDrawerOpen(false);
+              setShowNotes(false);
+              setActiveTab('notes');
+              setSnippetsDrawerId(id || '__new__');
+              setSnippetsDrawerOpen(true);
             }}
             onOpenOverview={() => setActiveTab('overview')}
             onSelectTask={() => {
