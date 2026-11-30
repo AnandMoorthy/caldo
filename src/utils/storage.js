@@ -5,6 +5,7 @@ export const PALETTE_KEY = "caldo_v2_palette"; // palette id, defaults to 'class
 export const DENSITY_KEY = "caldo_v2_density"; // 'normal' | 'compact' | 'minified'
 export const RECURRENCE_KEY = "caldo_v2_recurring_series";
 export const NOTES_MODE_KEY = "caldo_v2_notes_mode"; // 'edit' | 'preview'
+export const NOTES_LAYOUT_KEY = "caldo_v2_notes_layout"; // 'grid' | 'list'
 export const SNIPPETS_CACHE_KEY = "caldo_v2_snippets_cache";
 export const NOTES_FEED_CACHE_KEY = "caldo_v2_notes_feed_cache"; // merged notes+snippets feed
 export const HABBITS_KEY = "caldo_v2_habbits";
@@ -139,6 +140,20 @@ export function loadNotesModePreference() {
 export function saveNotesModePreference(mode) {
   try {
     if (mode === 'edit' || mode === 'preview') localStorage.setItem(NOTES_MODE_KEY, mode);
+  } catch {}
+}
+
+export function loadNotesLayoutPreference() {
+  try {
+    const stored = localStorage.getItem(NOTES_LAYOUT_KEY);
+    if (stored === 'grid' || stored === 'list') return stored;
+  } catch {}
+  return 'grid';
+}
+
+export function saveNotesLayoutPreference(layout) {
+  try {
+    if (layout === 'grid' || layout === 'list') localStorage.setItem(NOTES_LAYOUT_KEY, layout);
   } catch {}
 }
 

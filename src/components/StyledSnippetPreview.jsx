@@ -1,6 +1,6 @@
 import React from 'react';
 
-export default function StyledSnippetPreview({ content, maxLength = 200 }) {
+export default function StyledSnippetPreview({ content, maxLength = 200, className = "max-w-full overflow-hidden text-xs text-slate-500 line-clamp-5 break-all" }) {
   if (!content) return null;
 
   // Create a safe preview that preserves some basic formatting
@@ -58,7 +58,7 @@ export default function StyledSnippetPreview({ content, maxLength = 200 }) {
     : styledText;
 
   return (
-    <div className="max-w-full overflow-hidden text-xs text-slate-500 line-clamp-5 break-all">
+    <div className={className}>
       {preview}
     </div>
   );
