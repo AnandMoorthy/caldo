@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   loadNotesFeedCache,
   saveNotesFeedCache,
@@ -6,7 +6,7 @@ import {
   saveNotesLayoutPreference,
 } from "../utils/storage";
 import Masonry from "react-masonry-css";
-import { StickyNote, Pin, PinOff, Plus, Loader2, SquareArrowOutUpRight, LayoutGrid, List } from "lucide-react";
+import { StickyNote, Pin, PinOff, Plus, Loader2, SquareArrowOutUpRight, LayoutGrid, List, Search, X } from "lucide-react";
 import { format } from "date-fns";
 import StyledSnippetPreview from "./StyledSnippetPreview";
 import PageSectionHeader from "./PageSectionHeader.jsx";
@@ -42,6 +42,13 @@ function sortNotes(list) {
     const bm = new Date(b?.updatedAt?.toDate?.() || b?.updatedAt || 0).getTime() || 0;
     return bm - am;
   });
+}
+
+function noteSearchText(note) {
+  const title = String(note?.title || "");
+  const raw = String(note?.content || "");
+  const content = raw.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  return `${title} ${content}`.toLowerCase();
 }
 
 function NoteUpdatedLabel({ updated }) {
@@ -108,34 +115,17 @@ function NoteGridCard({ note, onOpen, onTogglePin }) {
 }
 
 function NoteListRow({ note, onOpen, onTogglePin }) {
-  const updated = new Date(note.updatedAt?.toDate?.() || note.updatedAt || 0);
   return (
     <div
       onClick={() => onOpen && onOpen(note.id)}
-      className="min-w-0 overflow-hidden text-left border-b border-slate-100 dark:border-slate-800 last:border-b-0 px-2 sm:px-3 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer group touch-manipulation"
+      className="min-w-0 overflow-hidden text-left border-b border-slate-100 dark:border-slate-800 last:border-b-0 px-2 sm:px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer group touch-manipulation"
     >
-      <div className="flex items-start gap-2 min-w-0">
-        <StickyNote size={16} className="shrink-0 mt-0.5 text-slate-400" />
-        <div className="min-w-0 flex-1 overflow-hidden">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="min-w-0 flex-1 font-medium text-sm truncate text-slate-900 dark:text-slate-100">
-              {note.title || "Untitled note"}
-            </div>
-            <span className="shrink-0 text-[11px] text-slate-500 tabular-nums">
-              <NoteUpdatedLabel updated={updated} />
-            </span>
-            <NoteActions note={note} onTogglePin={onTogglePin} />
-          </div>
-          {note.content ? (
-            <div className="mt-0.5 overflow-hidden">
-              <StyledSnippetPreview
-                content={note.content}
-                maxLength={140}
-                className="max-w-full overflow-hidden text-xs text-slate-500 dark:text-slate-400 line-clamp-1 break-all"
-              />
-            </div>
-          ) : null}
+      <div className="flex items-center gap-2 min-w-0">
+        <StickyNote size={16} className="shrink-0 text-slate-400" />
+        <div className="min-w-0 flex-1 font-medium text-sm truncate text-slate-900 dark:text-slate-100">
+          {note.title || "Untitled note"}
         </div>
+        <NoteActions note={note} onTogglePin={onTogglePin} />
       </div>
     </div>
   );
@@ -151,6 +141,7 @@ export default function NotesPage({ user, snippetRepo, onOpenSnippetEditor }) {
   const [layoutMode, setLayoutMode] = useState(() =>
     typeof window === "undefined" ? "grid" : loadNotesLayoutPreference()
   ); // 'grid' | 'list'
+  const [searchQuery, setSearchQuery] = useState("");
 
   const itemsRef = useRef(items);
   const pinnedCursorRef = useRef(null);
@@ -178,6 +169,12 @@ export default function NotesPage({ user, snippetRepo, onOpenSnippetEditor }) {
   function normalizeCached(cached) {
     return normalizeCachedNotes(cached);
   }
+
+  const displayItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter((note) => noteSearchText(note).includes(q));
+  }, [items, searchQuery]);
 
   useEffect(() => {
     try {
@@ -312,6 +309,16 @@ export default function NotesPage({ user, snippetRepo, onOpenSnippetEditor }) {
   }, [filterMode]);
 
   const openNote = (id) => onOpenSnippetEditor && onOpenSnippetEditor(id);
+  const hasSearch = searchQuery.trim().length > 0;
+  const emptyMessage = hasSearch
+    ? "No notes match your search."
+    : filterMode === "pinned"
+      ? "No pinned notes."
+      : "No notes yet.";
+
+  const switcherBtn = "px-3 py-1.5 text-xs inline-flex items-center justify-center";
+  const switcherActive = "bg-slate-200 dark:bg-slate-800";
+  const switcherIdle = "bg-white dark:bg-slate-900";
 
   return (
     <main className="grid grid-cols-1 gap-4 sm:gap-6">
@@ -331,19 +338,19 @@ export default function NotesPage({ user, snippetRepo, onOpenSnippetEditor }) {
             </button>
           }
         >
-          <div className="mt-3 flex flex-wrap items-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
             <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden">
               <button
                 type="button"
                 onClick={() => setFilterMode("all")}
-                className={`px-3 py-1.5 text-xs ${filterMode === "all" ? "bg-slate-200 dark:bg-slate-800" : "bg-white dark:bg-slate-900"}`}
+                className={`${switcherBtn} ${filterMode === "all" ? switcherActive : switcherIdle}`}
               >
                 All
               </button>
               <button
                 type="button"
                 onClick={() => setFilterMode("pinned")}
-                className={`px-3 py-1.5 text-xs border-l border-slate-200 dark:border-slate-700 ${filterMode === "pinned" ? "bg-slate-200 dark:bg-slate-800" : "bg-white dark:bg-slate-900"}`}
+                className={`${switcherBtn} border-l border-slate-200 dark:border-slate-700 ${filterMode === "pinned" ? switcherActive : switcherIdle}`}
               >
                 Pinned
               </button>
@@ -356,7 +363,7 @@ export default function NotesPage({ user, snippetRepo, onOpenSnippetEditor }) {
               <button
                 type="button"
                 onClick={() => setLayoutMode("grid")}
-                className={`h-8 w-8 inline-flex items-center justify-center ${layoutMode === "grid" ? "bg-slate-200 dark:bg-slate-800" : "bg-white dark:bg-slate-900"}`}
+                className={`${switcherBtn} ${layoutMode === "grid" ? switcherActive : switcherIdle}`}
                 title="Grid view"
                 aria-label="Grid view"
                 aria-pressed={layoutMode === "grid"}
@@ -366,7 +373,7 @@ export default function NotesPage({ user, snippetRepo, onOpenSnippetEditor }) {
               <button
                 type="button"
                 onClick={() => setLayoutMode("list")}
-                className={`h-8 w-8 inline-flex items-center justify-center border-l border-slate-200 dark:border-slate-700 ${layoutMode === "list" ? "bg-slate-200 dark:bg-slate-800" : "bg-white dark:bg-slate-900"}`}
+                className={`${switcherBtn} border-l border-slate-200 dark:border-slate-700 ${layoutMode === "list" ? switcherActive : switcherIdle}`}
                 title="List view"
                 aria-label="List view"
                 aria-pressed={layoutMode === "list"}
@@ -375,15 +382,39 @@ export default function NotesPage({ user, snippetRepo, onOpenSnippetEditor }) {
               </button>
             </div>
           </div>
+          <div className="mt-3 relative">
+            <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search notes…"
+              aria-label="Search notes"
+              autoComplete="off"
+              spellCheck={false}
+              className="w-full h-9 pl-9 pr-9 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-400"
+            />
+            {hasSearch ? (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="absolute right-2 top-1/2 -translate-y-1/2 h-6 w-6 inline-flex items-center justify-center rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                aria-label="Clear search"
+                title="Clear search"
+              >
+                <X size={14} />
+              </button>
+            ) : null}
+          </div>
         </PageSectionHeader>
-        {items.length === 0 && !loading && (
-          <div className="p-3 text-sm text-slate-500">No notes yet.</div>
+        {displayItems.length === 0 && !loading && (
+          <div className="p-3 text-sm text-slate-500">{emptyMessage}</div>
         )}
-        {items.length > 0 && (
+        {displayItems.length > 0 && (
           <div className="overflow-x-hidden min-w-0">
             {layoutMode === "list" ? (
               <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-                {items.map((note, idx) => (
+                {displayItems.map((note, idx) => (
                   <NoteListRow
                     key={`${note.id}_${idx}`}
                     note={note}
@@ -398,7 +429,7 @@ export default function NotesPage({ user, snippetRepo, onOpenSnippetEditor }) {
                 className="flex w-auto -ml-2 sm:-ml-3"
                 columnClassName="pl-2 sm:pl-3 bg-clip-padding min-w-0"
               >
-                {items.map((note, idx) => (
+                {displayItems.map((note, idx) => (
                   <NoteGridCard
                     key={`${note.id}_${idx}`}
                     note={note}
