@@ -55,7 +55,7 @@ function NoteUpdatedLabel({ updated }) {
   return isNaN(updated.getTime()) ? "—" : format(updated, "PPp");
 }
 
-function NoteActions({ note, onTogglePin }) {
+function NoteActions({ note, onTogglePin, showOpenInNewTab = true }) {
   return (
     <span className="shrink-0 inline-flex items-center gap-0.5">
       <button
@@ -70,17 +70,19 @@ function NoteActions({ note, onTogglePin }) {
       >
         {note.pinned ? <Pin size={15} className="text-indigo-600" /> : <PinOff size={15} className="text-slate-400" />}
       </button>
-      <a
-        href={`#/x/sn/${note.id}`}
-        target="_blank"
-        rel="noreferrer"
-        onClick={(e) => e.stopPropagation?.()}
-        title="Open in new tab"
-        aria-label="Open in new tab"
-        className="h-8 w-8 inline-flex items-center justify-center rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity touch-manipulation text-slate-500"
-      >
-        <SquareArrowOutUpRight size={15} />
-      </a>
+      {showOpenInNewTab ? (
+        <a
+          href={`#/x/sn/${note.id}`}
+          target="_blank"
+          rel="noreferrer"
+          onClick={(e) => e.stopPropagation?.()}
+          title="Open in new tab"
+          aria-label="Open in new tab"
+          className="h-8 w-8 inline-flex items-center justify-center rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity touch-manipulation text-slate-500"
+        >
+          <SquareArrowOutUpRight size={15} />
+        </a>
+      ) : null}
     </span>
   );
 }
@@ -125,7 +127,7 @@ function NoteListRow({ note, onOpen, onTogglePin }) {
         <div className="min-w-0 flex-1 font-medium text-sm truncate text-slate-900 dark:text-slate-100">
           {note.title || "Untitled note"}
         </div>
-        <NoteActions note={note} onTogglePin={onTogglePin} />
+        <NoteActions note={note} onTogglePin={onTogglePin} showOpenInNewTab={false} />
       </div>
     </div>
   );
@@ -383,7 +385,7 @@ export default function NotesPage({ user, snippetRepo, onOpenSnippetEditor }) {
             </div>
           </div>
           <div className="mt-3 relative">
-            <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
             <input
               type="text"
               value={searchQuery}
@@ -391,8 +393,11 @@ export default function NotesPage({ user, snippetRepo, onOpenSnippetEditor }) {
               placeholder="Search notes…"
               aria-label="Search notes"
               autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
               spellCheck={false}
-              className="w-full h-9 pl-9 pr-9 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-400"
+              enterKeyHint="search"
+              className="notes-search-input w-full h-9 pl-9 pr-9 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-400"
             />
             {hasSearch ? (
               <button
