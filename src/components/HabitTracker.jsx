@@ -67,8 +67,7 @@ export default function HabitTracker({ habits = [], onAddHabit, onToggleHabitFor
   }
 
   return (
-    <main className="grid grid-cols-1 gap-4 sm:gap-6">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow p-4 border border-transparent dark:border-slate-800">
+    <main>
         <PageSectionHeader
           eyebrow={`${completionSummary.completed}/${completionSummary.total} today`}
           title="Habits"
@@ -200,7 +199,6 @@ export default function HabitTracker({ habits = [], onAddHabit, onToggleHabitFor
             })}
           </ul>
         )}
-      </div>
     </main>
   );
 }

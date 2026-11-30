@@ -65,7 +65,7 @@ export default function Calendar({
   } catch {}
   const weekRows = Math.max(1, Math.round(monthDays.length / 7));
   return (
-    <section className="md:col-span-2 bg-white dark:bg-slate-900 rounded-2xl shadow p-4 border border-transparent dark:border-slate-800 flex flex-col md:min-h-0 md:h-full">
+    <section className="md:col-span-2 flex flex-col md:min-h-0 md:h-full">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-3 sm:gap-3 justify-center sm:justify-start flex-1 sm:flex-none">
           <button onClick={onPrevMonth} className="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Previous month">

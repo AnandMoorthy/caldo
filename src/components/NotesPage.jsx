@@ -323,8 +323,7 @@ export default function NotesPage({ user, snippetRepo, onOpenSnippetEditor }) {
   const switcherIdle = "bg-white dark:bg-slate-900";
 
   return (
-    <main className="grid grid-cols-1 gap-4 sm:gap-6">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow p-4 border border-transparent dark:border-slate-800">
+    <main>
         <PageSectionHeader
           eyebrow={filterMode === "pinned" ? "Pinned" : "All notes"}
           title="Notes"
@@ -452,7 +451,6 @@ export default function NotesPage({ user, snippetRepo, onOpenSnippetEditor }) {
             <Loader2 size={16} className="animate-spin" /> Loading…
           </div>
         )}
-      </div>
     </main>
   );
 }
