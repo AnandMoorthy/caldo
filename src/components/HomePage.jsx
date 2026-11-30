@@ -1,5 +1,4 @@
 import React, { useMemo } from "react";
-import { format } from "date-fns";
 import { motion } from "framer-motion";
 import {
   CheckSquare,
@@ -12,10 +11,13 @@ import {
   ChevronRight,
   LogIn,
   ArrowRight,
+  Pin,
 } from "lucide-react";
 import Logo from "./Logo.jsx";
 import PeriodTaskBars from "./PeriodTaskBars.jsx";
 import { buildPeriodOverview } from "../utils/periodOverview";
+import { buildDailyBriefing } from "../utils/dailyBriefing";
+import { keyFor } from "../utils/date";
 
 const PILLARS = [
   {
@@ -309,28 +311,56 @@ function StatChip({ icon: Icon, value, label, onClick, accent }) {
   );
 }
 
+function BriefingSection({ title, actionLabel, onAction, children, empty }) {
+  return (
+    <section className="rounded-2xl bg-white/70 ring-1 ring-slate-200/70 dark:bg-slate-900/70 dark:ring-slate-800">
+      <div className="flex items-center justify-between gap-3 px-4 pt-4 sm:px-5">
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">{title}</h2>
+        {actionLabel && onAction ? (
+          <button
+            type="button"
+            onClick={onAction}
+            className="text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400 touch-manipulation"
+          >
+            {actionLabel}
+          </button>
+        ) : null}
+      </div>
+      <div className="px-4 pb-4 pt-3 sm:px-5 sm:pb-5">
+        {empty ? (
+          <p className="text-sm text-slate-500 dark:text-slate-400">{empty}</p>
+        ) : (
+          children
+        )}
+      </div>
+    </section>
+  );
+}
+
 function GistView({
   user,
-  todayLabel,
-  taskTotal,
-  taskDone,
-  incompleteTasks,
-  streakCurrent,
-  habitsTotal,
-  habitsDone,
-  journalToday,
+  briefing,
   weekOverview,
   onChangeTab,
   onSignIn,
   onOpenToday,
   onOpenJournal,
+  onOpenDayNote,
+  onOpenNote,
   onOpenOverview,
   onSelectTask,
   onToggleDone,
 }) {
-  const remaining = Math.max(0, taskTotal - taskDone);
+  const taskTotal = briefing?.tasks?.total || 0;
+  const taskDone = briefing?.tasks?.done || 0;
+  const incompleteTasks = briefing?.tasks?.incomplete || [];
+  const remaining = briefing?.tasks?.remaining || 0;
   const progress = taskTotal > 0 ? Math.round((taskDone / taskTotal) * 100) : 0;
   const weekTasks = weekOverview?.tasks;
+  const journal = briefing?.journal;
+  const dayNote = briefing?.dayNote;
+  const notes = briefing?.notes || [];
+  const moments = briefing?.moments || [];
 
   return (
     <div className="relative pb-10">
@@ -341,7 +371,9 @@ function GistView({
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35 }}
           >
-            <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{todayLabel}</p>
+            <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
+              Daily Briefing · {briefing?.label}
+            </p>
             <h1 className="mt-2 text-4xl font-bold tracking-tight text-slate-900 dark:text-slate-50 sm:text-5xl">
               {user?.displayName ? `Hi, ${user.displayName.split(" ")[0]}` : "Today"}
             </h1>
@@ -378,20 +410,20 @@ function GistView({
               />
               <StatChip
                 icon={Flame}
-                value={streakCurrent || 0}
+                value={briefing?.streak?.current || 0}
                 label="Streak"
                 accent="bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300"
               />
               <StatChip
                 icon={Target}
-                value={`${habitsDone}/${habitsTotal}`}
+                value={`${briefing?.habits?.done || 0}/${briefing?.habits?.total || 0}`}
                 label="Habits"
                 accent="bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
                 onClick={() => onChangeTab && onChangeTab("habits")}
               />
               <StatChip
                 icon={BookOpenText}
-                value={!user ? "-" : journalToday ? "Done" : "Open"}
+                value={!user ? "-" : journal ? "Done" : "Open"}
                 label="Journal"
                 accent="bg-cyan-100 text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-300"
                 onClick={() => {
@@ -402,56 +434,200 @@ function GistView({
                   onOpenJournal && onOpenJournal();
                 }}
               />
+              <StatChip
+                icon={StickyNote}
+                value={dayNote?.hasContent ? "Open" : "Write"}
+                label="Day note"
+                accent="bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300"
+                onClick={() => onOpenDayNote && onOpenDayNote()}
+              />
             </div>
           </motion.div>
 
-          <div>
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Remaining today</h2>
-              {incompleteTasks.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => onOpenToday && onOpenToday()}
-                  className="text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+          <BriefingSection
+            title="Focus"
+            actionLabel={incompleteTasks.length > 0 ? "View all" : "Open tasks"}
+            onAction={() => onOpenToday && onOpenToday()}
+            empty={
+              incompleteTasks.length === 0
+                ? taskTotal === 0
+                  ? "Nothing planned yet. Add a task to fill this space."
+                  : "Everything for today is checked off."
+                : null
+            }
+          >
+            <ul className="overflow-hidden rounded-xl bg-white/50 ring-1 ring-slate-200/60 dark:bg-slate-950/40 dark:ring-slate-800">
+              {incompleteTasks.slice(0, 8).map((task, index) => (
+                <li
+                  key={task.id}
+                  className={`flex items-center ${index > 0 ? "border-t border-slate-100 dark:border-slate-800" : ""}`}
                 >
-                  View all
-                </button>
-              )}
-            </div>
-            {incompleteTasks.length === 0 ? (
-              <p className="rounded-2xl bg-white/60 px-4 py-8 text-sm text-slate-500 ring-1 ring-slate-200/70 dark:bg-slate-900/50 dark:text-slate-400 dark:ring-slate-800">
-                {taskTotal === 0 ? "Nothing planned yet. Add a task to fill this space." : "Everything for today is checked off."}
-              </p>
-            ) : (
-              <ul className="overflow-hidden rounded-2xl bg-white/70 ring-1 ring-slate-200/70 dark:bg-slate-900/70 dark:ring-slate-800">
-                {incompleteTasks.slice(0, 8).map((task, index) => (
-                  <li key={task.id} className={`flex items-center ${index > 0 ? "border-t border-slate-100 dark:border-slate-800" : ""}`}>
-                    <button
-                      type="button"
-                      onClick={() => onToggleDone && onToggleDone(task)}
-                      className="ml-1.5 inline-flex h-11 w-11 shrink-0 items-center justify-center touch-manipulation"
-                      aria-label={`Mark "${task.title || "Untitled"}" done`}
-                    >
-                      <span className="inline-flex h-[18px] w-[18px] rounded-[5px] border-2 border-slate-300 transition-colors hover:border-emerald-500 dark:border-slate-600" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onSelectTask && onSelectTask(task)}
-                      className="flex min-w-0 flex-1 items-center gap-3 py-3.5 pr-4 text-left transition hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
-                    >
-                      <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-800 dark:text-slate-200">
-                        {task.title || "Untitled"}
+                  <button
+                    type="button"
+                    onClick={() => onToggleDone && onToggleDone(task)}
+                    className="ml-1.5 inline-flex h-11 w-11 shrink-0 items-center justify-center touch-manipulation"
+                    aria-label={`Mark "${task.title || "Untitled"}" done`}
+                  >
+                    <span className="inline-flex h-[18px] w-[18px] rounded-[5px] border-2 border-slate-300 transition-colors hover:border-emerald-500 dark:border-slate-600" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelectTask && onSelectTask(task)}
+                    className="flex min-w-0 flex-1 items-center gap-3 py-3.5 pr-4 text-left transition hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
+                  >
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-800 dark:text-slate-200">
+                      {task.title || "Untitled"}
+                    </span>
+                    {task.priority === "high" && (
+                      <span className="text-[10px] font-semibold uppercase text-rose-500">High</span>
+                    )}
+                    <ChevronRight size={14} className="text-slate-300 dark:text-slate-600" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </BriefingSection>
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <BriefingSection
+              title="Day note"
+              actionLabel={dayNote?.hasContent ? "Open" : "Write"}
+              onAction={() => onOpenDayNote && onOpenDayNote()}
+              empty={
+                dayNote?.hasContent
+                  ? null
+                  : "No day note yet. Capture a thought for today."
+              }
+            >
+              <button
+                type="button"
+                onClick={() => onOpenDayNote && onOpenDayNote()}
+                className="w-full rounded-xl bg-white/50 px-3 py-3 text-left text-sm text-slate-700 ring-1 ring-slate-200/60 transition hover:bg-slate-50 dark:bg-slate-950/40 dark:text-slate-200 dark:ring-slate-800 dark:hover:bg-slate-800/50 touch-manipulation"
+              >
+                {dayNote?.preview}
+              </button>
+            </BriefingSection>
+
+            <BriefingSection
+              title="Journal"
+              actionLabel={journal ? "Open" : "Write"}
+              onAction={() => {
+                if (!user) {
+                  onSignIn && onSignIn();
+                  return;
+                }
+                onOpenJournal && onOpenJournal();
+              }}
+              empty={
+                !user
+                  ? "Sign in to keep a daily journal with mood and energy."
+                  : journal
+                    ? null
+                    : "No journal entry yet. Check in with mood and energy."
+              }
+            >
+              <button
+                type="button"
+                onClick={() => onOpenJournal && onOpenJournal()}
+                className="w-full rounded-xl bg-white/50 px-3 py-3 text-left ring-1 ring-slate-200/60 transition hover:bg-slate-50 dark:bg-slate-950/40 dark:ring-slate-800 dark:hover:bg-slate-800/50 touch-manipulation"
+              >
+                <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
+                  {journal?.mood ? <span className="capitalize">{journal.mood}</span> : null}
+                  {journal?.energyLevel != null ? <span>Energy {journal.energyLevel}/5</span> : null}
+                </div>
+                {journal?.preview ? (
+                  <p className="mt-1.5 text-sm text-slate-700 dark:text-slate-200 line-clamp-3">{journal.preview}</p>
+                ) : (
+                  <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">Mood and energy logged.</p>
+                )}
+              </button>
+            </BriefingSection>
+          </div>
+
+          <BriefingSection
+            title="Notes"
+            actionLabel="All notes"
+            onAction={() => {
+              if (!user) {
+                onSignIn && onSignIn();
+                return;
+              }
+              onChangeTab && onChangeTab("notes");
+            }}
+            empty={
+              !user
+                ? "Sign in to pin and reopen freeform notes here."
+                : notes.length === 0
+                  ? "No pinned or recent notes yet."
+                  : null
+            }
+          >
+            <ul className="overflow-hidden rounded-xl bg-white/50 ring-1 ring-slate-200/60 dark:bg-slate-950/40 dark:ring-slate-800">
+              {notes.map((note, index) => (
+                <li
+                  key={note.id}
+                  className={index > 0 ? "border-t border-slate-100 dark:border-slate-800" : ""}
+                >
+                  <button
+                    type="button"
+                    onClick={() => onOpenNote && onOpenNote(note.id)}
+                    className="flex w-full items-start gap-3 px-3 py-3 text-left transition hover:bg-slate-50/80 dark:hover:bg-slate-800/40 touch-manipulation"
+                  >
+                    <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-300">
+                      {note.pinned ? <Pin size={14} /> : <StickyNote size={14} />}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium text-slate-800 dark:text-slate-100">
+                        {note.title}
                       </span>
-                      {task.priority === "high" && (
-                        <span className="text-[10px] font-semibold uppercase text-rose-500">High</span>
-                      )}
-                      <ChevronRight size={14} className="text-slate-300 dark:text-slate-600" />
-                    </button>
+                      {note.preview ? (
+                        <span className="mt-0.5 block line-clamp-2 text-xs text-slate-500 dark:text-slate-400">
+                          {note.preview}
+                        </span>
+                      ) : null}
+                    </span>
+                    <ChevronRight size={14} className="mt-1 shrink-0 text-slate-300 dark:text-slate-600" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </BriefingSection>
+
+          {(moments.length > 0 || user) && (
+            <BriefingSection
+              title="Moments today"
+              actionLabel="Moments"
+              onAction={() => {
+                if (!user) {
+                  onSignIn && onSignIn();
+                  return;
+                }
+                onChangeTab && onChangeTab("moments");
+              }}
+              empty={
+                moments.length === 0
+                  ? "No moments captured today."
+                  : null
+              }
+            >
+              <ul className="space-y-2">
+                {moments.map((moment) => (
+                  <li
+                    key={moment.id}
+                    className="rounded-xl bg-white/50 px-3 py-3 ring-1 ring-slate-200/60 dark:bg-slate-950/40 dark:ring-slate-800"
+                  >
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
+                      {moment.mood ? <span className="capitalize">{moment.mood}</span> : null}
+                      {moment.category ? <span className="capitalize">{moment.category}</span> : null}
+                    </div>
+                    {moment.preview ? (
+                      <p className="mt-1 text-sm text-slate-700 dark:text-slate-200">{moment.preview}</p>
+                    ) : null}
                   </li>
                 ))}
               </ul>
-            )}
-          </div>
+            </BriefingSection>
+          )}
 
           <div className="rounded-2xl bg-white/70 p-5 ring-1 ring-slate-200/70 dark:bg-slate-900/70 dark:ring-slate-800">
             <div className="mb-4 flex items-center justify-between gap-3">
@@ -485,6 +661,8 @@ export default function HomePage({
   streak = null,
   habits = [],
   journalToday = null,
+  dayNoteContent = "",
+  notes = [],
   tasksMap = {},
   journals = [],
   moments = [],
@@ -494,24 +672,28 @@ export default function HomePage({
   onOpenToday,
   onStartToday,
   onOpenJournal,
+  onOpenDayNote,
+  onOpenNote,
   onOpenOverview,
   onSelectTask,
   onToggleDone,
 }) {
-  const todayLabel = format(new Date(), "EEEE, MMMM d");
-  const todayKey = format(new Date(), "yyyy-MM-dd");
+  const todayKey = keyFor(new Date());
 
-  const taskTotal = todayTasks.length;
-  const taskDone = todayTasks.filter((t) => !!t.done).length;
-  const incompleteTasks = useMemo(
-    () => todayTasks.filter((t) => !t.done),
-    [todayTasks]
+  const briefing = useMemo(
+    () =>
+      buildDailyBriefing({
+        dateKey: todayKey,
+        todayTasks,
+        dayNoteContent,
+        journalToday,
+        notes,
+        moments,
+        habits,
+        streak,
+      }),
+    [todayKey, todayTasks, dayNoteContent, journalToday, notes, moments, habits, streak]
   );
-
-  const habitsTotal = Array.isArray(habits) ? habits.length : 0;
-  const habitsDone = Array.isArray(habits)
-    ? habits.filter((h) => !!h?.history?.[todayKey]).length
-    : 0;
 
   const weekOverview = useMemo(
     () =>
@@ -533,19 +715,14 @@ export default function HomePage({
       {showGist ? (
         <GistView
           user={user}
-          todayLabel={todayLabel}
-          taskTotal={taskTotal}
-          taskDone={taskDone}
-          incompleteTasks={incompleteTasks}
-          streakCurrent={streak?.current || 0}
-          habitsTotal={habitsTotal}
-          habitsDone={habitsDone}
-          journalToday={journalToday}
+          briefing={briefing}
           weekOverview={weekOverview}
           onChangeTab={onChangeTab}
           onSignIn={onSignIn}
           onOpenToday={onOpenToday}
           onOpenJournal={onOpenJournal}
+          onOpenDayNote={onOpenDayNote}
+          onOpenNote={onOpenNote}
           onOpenOverview={onOpenOverview}
           onSelectTask={onSelectTask}
           onToggleDone={onToggleDone}

@@ -288,4 +288,6 @@ No migration required (development phase). Old nested per-day schema is removed 
 - Recurring tasks: add `recurrence` on task series, materialize instances with `dueDate`.
 - Tags and filters: store `tags: string[]`, add composite indexes on `(ownerUid, tags)` if needed (or query client-side for small sets).
 - External search: integrate Algolia/Meili for full-text across large datasets.
+- Notes product backlog (tags UI, archive, templates, clipper, optional grounded AI, etc.): see `src/components/notes/NOTES_BACKLOG.md`.
+- Daily Briefing on Home is a client-side assembly of existing collections (no new schema; no AI).
 

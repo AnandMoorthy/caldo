@@ -101,7 +101,7 @@ export default function HelpPage({ open, onClose, pomodoroEnabled = true }) {
         </h1>
         <p className="text-slate-600 dark:text-slate-300 max-w-md mx-auto">
           Your personal calendar, tasks, notes, journal, moments, and habits in one place.
-          Press <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-xs">{searchShortcut}</kbd> to search,
+          Home shows a Daily Briefing for today. Press <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-xs">{searchShortcut}</kbd> to search,
           or <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-xs">?</kbd> anytime for this guide.
         </p>
       </div>
@@ -522,7 +522,21 @@ export default function HelpPage({ open, onClose, pomodoroEnabled = true }) {
         <div className="text-sm text-indigo-800 dark:text-indigo-200 space-y-2">
           <p><strong>Day notes:</strong> Tied to a calendar date; open with N or the sticky-note control on Tasks</p>
           <p><strong>Notes tab:</strong> Freeform reusable notes that are not bound to a day</p>
+          <p><strong>Daily Briefing:</strong> Home assembles today&apos;s tasks, day note, journal, pinned/recent notes, and moments (no AI)</p>
         </div>
+      </div>
+
+      <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+        <h3 className="font-semibold text-slate-900 dark:text-slate-100 mb-2">Up next for Notes</h3>
+        <p className="text-sm text-slate-600 dark:text-slate-300 mb-2">
+          Roadmap candidates live in <code className="text-xs">src/components/notes/NOTES_BACKLOG.md</code>:
+        </p>
+        <ul className="text-sm text-slate-600 dark:text-slate-300 list-disc pl-5 space-y-1">
+          <li>Tags, archive/restore, TipTap checklists/links/images</li>
+          <li>Templates, extract actions → tasks, cross-links</li>
+          <li>Quick capture, web clipper, wikilinks, version history</li>
+          <li>Optional grounded AI on top of Daily Briefing (later)</li>
+        </ul>
       </div>
     </div>
   );
