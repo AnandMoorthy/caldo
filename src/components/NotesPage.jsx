@@ -120,7 +120,7 @@ function NoteListRow({ note, onOpen, onTogglePin }) {
   return (
     <div
       onClick={() => onOpen && onOpen(note.id)}
-      className="min-w-0 overflow-hidden text-left border-b border-slate-100 dark:border-slate-800 last:border-b-0 px-2 sm:px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer group touch-manipulation"
+      className="min-w-0 overflow-hidden text-left border-b border-slate-100 dark:border-slate-800 last:border-b-0 pl-2 sm:pl-3 pr-1 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer group touch-manipulation"
     >
       <div className="flex items-center gap-2 min-w-0">
         <StickyNote size={16} className="shrink-0 text-slate-400" />
