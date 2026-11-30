@@ -58,18 +58,6 @@ function NoteUpdatedLabel({ updated }) {
 function NoteActions({ note, onTogglePin, showOpenInNewTab = true }) {
   return (
     <span className="shrink-0 inline-flex items-center gap-0.5">
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation?.();
-          onTogglePin(note);
-        }}
-        className={`h-8 w-8 inline-flex items-center justify-center rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition-opacity touch-manipulation ${note.pinned ? "" : "sm:opacity-0 sm:group-hover:opacity-100"}`}
-        title={note.pinned ? "Unpin" : "Pin"}
-        aria-label={note.pinned ? "Unpin" : "Pin"}
-      >
-        {note.pinned ? <Pin size={15} className="text-indigo-600" /> : <PinOff size={15} className="text-slate-400" />}
-      </button>
       {showOpenInNewTab ? (
         <a
           href={`#/x/sn/${note.id}`}
@@ -83,6 +71,18 @@ function NoteActions({ note, onTogglePin, showOpenInNewTab = true }) {
           <SquareArrowOutUpRight size={15} />
         </a>
       ) : null}
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation?.();
+          onTogglePin(note);
+        }}
+        className={`h-8 w-8 inline-flex items-center justify-center rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition-opacity touch-manipulation ${note.pinned ? "" : "sm:opacity-0 sm:group-hover:opacity-100"}`}
+        title={note.pinned ? "Unpin" : "Pin"}
+        aria-label={note.pinned ? "Unpin" : "Pin"}
+      >
+        {note.pinned ? <Pin size={15} className="text-indigo-600" /> : <PinOff size={15} className="text-slate-400" />}
+      </button>
     </span>
   );
 }
