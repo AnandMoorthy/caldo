@@ -26,7 +26,6 @@ const PHASE_THEME = {
     ring: 'stroke-rose-500 dark:stroke-rose-400',
     ringTrack: 'stroke-rose-500/15 dark:stroke-rose-400/20',
     soft: 'from-rose-500/10 via-transparent to-transparent dark:from-rose-500/15',
-    progress: 'bg-rose-500 dark:bg-rose-400',
     dot: 'bg-rose-500 dark:bg-rose-400',
     button: 'bg-rose-600 hover:bg-rose-500 dark:bg-rose-500 dark:hover:bg-rose-400 text-white',
     icon: Focus,
@@ -37,7 +36,6 @@ const PHASE_THEME = {
     ring: 'stroke-emerald-500 dark:stroke-emerald-400',
     ringTrack: 'stroke-emerald-500/15 dark:stroke-emerald-400/20',
     soft: 'from-emerald-500/10 via-transparent to-transparent dark:from-emerald-500/15',
-    progress: 'bg-emerald-500 dark:bg-emerald-400',
     dot: 'bg-emerald-500 dark:bg-emerald-400',
     button: 'bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white',
     icon: Coffee,
@@ -48,7 +46,6 @@ const PHASE_THEME = {
     ring: 'stroke-sky-500 dark:stroke-sky-400',
     ringTrack: 'stroke-sky-500/15 dark:stroke-sky-400/20',
     soft: 'from-sky-500/10 via-transparent to-transparent dark:from-sky-500/15',
-    progress: 'bg-sky-500 dark:bg-sky-400',
     dot: 'bg-sky-500 dark:bg-sky-400',
     button: 'bg-sky-600 hover:bg-sky-500 dark:bg-sky-500 dark:hover:bg-sky-400 text-white',
     icon: Coffee,
@@ -789,16 +786,6 @@ export default function FloatingPomodoro({
               </button>
             </div>
           </div>
-        </div>
-
-        {/* Bottom progress hairline — only draws once the session has progressed */}
-        <div className="relative h-0.5 w-full">
-          <motion.div
-            className={`h-full ${endingSoon ? 'bg-amber-500 dark:bg-amber-400' : theme.progress}`}
-            initial={false}
-            animate={{ width: `${progress}%`, opacity: progress > 0 ? 1 : 0 }}
-            transition={{ duration: 0.35, ease: 'easeOut' }}
-          />
         </div>
 
         {/* Inline Settings */}
