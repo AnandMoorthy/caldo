@@ -12,10 +12,12 @@ import {
   ChevronRight,
   LogIn,
   ArrowRight,
+  Timer,
 } from "lucide-react";
 import Logo from "./Logo.jsx";
 import PeriodTaskBars from "./PeriodTaskBars.jsx";
 import { buildPeriodOverview } from "../utils/periodOverview";
+import { formatFocusDuration } from "../utils/pomodoroStats.js";
 
 const PILLARS = [
   {
@@ -320,17 +322,23 @@ function GistView({
   habitsDone,
   journalToday,
   weekOverview,
+  pomodoroEnabled = true,
+  pomodoroDailyStats = null,
   onChangeTab,
   onSignIn,
   onOpenToday,
   onOpenJournal,
   onOpenOverview,
+  onOpenPomodoro,
   onSelectTask,
   onToggleDone,
 }) {
   const remaining = Math.max(0, taskTotal - taskDone);
   const progress = taskTotal > 0 ? Math.round((taskDone / taskTotal) * 100) : 0;
   const weekTasks = weekOverview?.tasks;
+  const focusSessions = Number(pomodoroDailyStats?.sessions) || 0;
+  const focusSeconds = Number(pomodoroDailyStats?.focusSeconds) || 0;
+  const focusLabel = formatFocusDuration(focusSeconds);
 
   return (
     <div className="relative pb-10">
@@ -402,8 +410,53 @@ function GistView({
                   onOpenJournal && onOpenJournal();
                 }}
               />
+              {pomodoroEnabled && (
+                <StatChip
+                  icon={Timer}
+                  value={focusSessions > 0 ? `${focusSessions} · ${focusLabel}` : "—"}
+                  label="Focus"
+                  accent="bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300"
+                  onClick={() => onOpenPomodoro && onOpenPomodoro()}
+                />
+              )}
             </div>
           </motion.div>
+
+          {pomodoroEnabled && (
+            <div className="rounded-2xl bg-white/70 p-4 ring-1 ring-slate-200/70 dark:bg-slate-900/70 dark:ring-slate-800 sm:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300">
+                      <Timer size={15} />
+                    </span>
+                    <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Focus today</h2>
+                  </div>
+                  <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+                    {focusSessions === 0
+                      ? "No focus sessions yet. Start a Pomodoro from Home or any task."
+                      : `${focusSessions} session${focusSessions === 1 ? "" : "s"} · ${focusLabel} focused`}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onOpenPomodoro && onOpenPomodoro()}
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-rose-600 px-4 text-sm font-semibold text-white transition hover:bg-rose-500 touch-manipulation"
+                >
+                  Open timer
+                </button>
+              </div>
+              {focusSessions > 0 && (
+                <div className="mt-4 h-2 overflow-hidden rounded-full bg-rose-100/80 dark:bg-rose-950/50">
+                  <div
+                    className="h-full rounded-full bg-rose-500 transition-all duration-500"
+                    style={{ width: `${Math.min(100, (focusSessions / 8) * 100)}%` }}
+                    aria-hidden
+                  />
+                </div>
+              )}
+            </div>
+          )}
 
           <div>
             <div className="mb-3 flex items-center justify-between">
@@ -489,12 +542,15 @@ export default function HomePage({
   journals = [],
   moments = [],
   hasAnyData = false,
+  pomodoroEnabled = true,
+  pomodoroDailyStats = null,
   onChangeTab,
   onSignIn,
   onOpenToday,
   onStartToday,
   onOpenJournal,
   onOpenOverview,
+  onOpenPomodoro,
   onSelectTask,
   onToggleDone,
 }) {
@@ -542,11 +598,14 @@ export default function HomePage({
           habitsDone={habitsDone}
           journalToday={journalToday}
           weekOverview={weekOverview}
+          pomodoroEnabled={pomodoroEnabled}
+          pomodoroDailyStats={pomodoroDailyStats}
           onChangeTab={onChangeTab}
           onSignIn={onSignIn}
           onOpenToday={onOpenToday}
           onOpenJournal={onOpenJournal}
           onOpenOverview={onOpenOverview}
+          onOpenPomodoro={onOpenPomodoro}
           onSelectTask={onSelectTask}
           onToggleDone={onToggleDone}
         />

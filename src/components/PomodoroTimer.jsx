@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Play, Pause, Square, RotateCcw, Settings, X, Clock, Coffee, CheckCircle } from "lucide-react";
+import { Play, Pause, RotateCcw, Settings, X, Focus, Coffee, SkipForward } from "lucide-react";
 
 const POMODORO_PHASES = {
   WORK: 'work',
@@ -12,6 +12,42 @@ const DEFAULT_TIMES = {
   work: 25 * 60, // 25 minutes
   shortBreak: 5 * 60, // 5 minutes
   longBreak: 15 * 60 // 15 minutes
+};
+
+const PHASE_THEME = {
+  [POMODORO_PHASES.WORK]: {
+    title: 'Focus Time',
+    accent: 'text-rose-600 dark:text-rose-400',
+    ring: 'stroke-rose-500 dark:stroke-rose-400',
+    ringTrack: 'stroke-rose-500/15 dark:stroke-rose-400/20',
+    soft: 'from-rose-500/15 via-transparent to-transparent dark:from-rose-500/20',
+    progress: 'bg-rose-500 dark:bg-rose-400',
+    dot: 'bg-rose-500 dark:bg-rose-400',
+    button: 'bg-rose-600 hover:bg-rose-500 dark:bg-rose-500 dark:hover:bg-rose-400 text-white',
+    icon: Focus,
+  },
+  [POMODORO_PHASES.SHORT_BREAK]: {
+    title: 'Short Break',
+    accent: 'text-emerald-600 dark:text-emerald-400',
+    ring: 'stroke-emerald-500 dark:stroke-emerald-400',
+    ringTrack: 'stroke-emerald-500/15 dark:stroke-emerald-400/20',
+    soft: 'from-emerald-500/15 via-transparent to-transparent dark:from-emerald-500/20',
+    progress: 'bg-emerald-500 dark:bg-emerald-400',
+    dot: 'bg-emerald-500 dark:bg-emerald-400',
+    button: 'bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white',
+    icon: Coffee,
+  },
+  [POMODORO_PHASES.LONG_BREAK]: {
+    title: 'Long Break',
+    accent: 'text-sky-600 dark:text-sky-400',
+    ring: 'stroke-sky-500 dark:stroke-sky-400',
+    ringTrack: 'stroke-sky-500/15 dark:stroke-sky-400/20',
+    soft: 'from-sky-500/15 via-transparent to-transparent dark:from-sky-500/20',
+    progress: 'bg-sky-500 dark:bg-sky-400',
+    dot: 'bg-sky-500 dark:bg-sky-400',
+    button: 'bg-sky-600 hover:bg-sky-500 dark:bg-sky-500 dark:hover:bg-sky-400 text-white',
+    icon: Coffee,
+  },
 };
 
 export default function PomodoroTimer({ 
@@ -28,7 +64,6 @@ export default function PomodoroTimer({
   const [customTimes, setCustomTimes] = useState(DEFAULT_TIMES);
   
   const intervalRef = useRef(null);
-  const audioRef = useRef(null);
 
   // Load settings from localStorage
   useEffect(() => {
@@ -159,7 +194,15 @@ export default function PomodoroTimer({
   };
 
   const skipPhase = () => {
-    handlePhaseComplete();
+    // Advance phase without counting a completed focus session or marking the task done
+    setIsRunning(false);
+    if (phase === POMODORO_PHASES.WORK) {
+      setPhase(POMODORO_PHASES.SHORT_BREAK);
+      setTimeLeft(customTimes.shortBreak);
+    } else {
+      setPhase(POMODORO_PHASES.WORK);
+      setTimeLeft(customTimes.work);
+    }
   };
 
   const formatTime = (seconds) => {
@@ -168,126 +211,113 @@ export default function PomodoroTimer({
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
-  const getPhaseInfo = () => {
-    switch (phase) {
-      case POMODORO_PHASES.WORK:
-        return { 
-          title: 'Focus Time', 
-          color: 'text-red-600 dark:text-red-400',
-          bgColor: 'bg-red-50 dark:bg-red-900/20',
-          borderColor: 'border-red-200 dark:border-red-800',
-          icon: Clock
-        };
-      case POMODORO_PHASES.SHORT_BREAK:
-        return { 
-          title: 'Short Break', 
-          color: 'text-green-600 dark:text-green-400',
-          bgColor: 'bg-green-50 dark:bg-green-900/20',
-          borderColor: 'border-green-200 dark:border-green-800',
-          icon: Coffee
-        };
-      case POMODORO_PHASES.LONG_BREAK:
-        return { 
-          title: 'Long Break', 
-          color: 'text-blue-600 dark:text-blue-400',
-          bgColor: 'bg-blue-50 dark:bg-blue-900/20',
-          borderColor: 'border-blue-200 dark:border-blue-800',
-          icon: Coffee
-        };
-      default:
-        return { 
-          title: 'Focus Time', 
-          color: 'text-red-600 dark:text-red-400',
-          bgColor: 'bg-red-50 dark:bg-red-900/20',
-          borderColor: 'border-red-200 dark:border-red-800',
-          icon: Clock
-        };
-    }
-  };
-
-  const phaseInfo = getPhaseInfo();
-  const Icon = phaseInfo.icon;
-  const progress = ((customTimes[phase] - timeLeft) / customTimes[phase]) * 100;
+  const theme = PHASE_THEME[phase] || PHASE_THEME[POMODORO_PHASES.WORK];
+  const Icon = theme.icon;
+  const total = customTimes[phase] || 1;
+  const progress = Math.min(100, Math.max(0, ((total - timeLeft) / total) * 100));
+  const circumference = 2 * Math.PI * 88;
+  const strokeDashoffset = circumference * (1 - progress / 100);
+  const filledDots = phase === POMODORO_PHASES.LONG_BREAK && sessionsCompleted > 0 && sessionsCompleted % 4 === 0
+    ? 4
+    : sessionsCompleted % 4;
 
   if (!isOpen) return null;
 
   return (
     <AnimatePresence>
       <motion.div
-        initial={{ opacity: 0, scale: 0.9 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.9 }}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
         className="fixed inset-0 z-50 flex items-center justify-center p-4"
       >
-        <div className="absolute inset-0 bg-black/50" onClick={onClose} />
-        <div className={`relative w-full max-w-md ${phaseInfo.bgColor} ${phaseInfo.borderColor} border-2 rounded-2xl shadow-2xl bg-white dark:bg-slate-900`}>
+        <div className="absolute inset-0 bg-slate-950/50 backdrop-blur-sm" onClick={onClose} />
+        <motion.div
+          initial={{ opacity: 0, scale: 0.94, y: 12 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          exit={{ opacity: 0, scale: 0.94, y: 12 }}
+          transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+          className="relative w-full max-w-md overflow-hidden rounded-3xl border border-slate-200/80 dark:border-slate-700/80 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl shadow-[0_24px_64px_-16px_rgba(15,23,42,0.45)]"
+        >
+          <div className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${theme.soft}`} />
+
           {/* Header */}
-          <div className="flex items-center justify-between p-4 border-b border-slate-200 dark:border-slate-700">
-            <div className="flex items-center gap-2">
-              <Icon size={20} className={phaseInfo.color} />
-              <h2 className={`font-semibold ${phaseInfo.color}`}>{phaseInfo.title}</h2>
+          <div className="relative flex items-center justify-between px-5 pt-5 pb-2">
+            <div className="flex items-center gap-2.5">
+              <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${theme.accent} bg-white/70 dark:bg-slate-950/40 border border-slate-200/70 dark:border-slate-700/70`}>
+                <Icon size={14} strokeWidth={2.5} />
+                {theme.title}
+              </span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1">
               <button
                 onClick={() => setShowSettings(true)}
-                className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+                className="p-2 hover:bg-slate-100/80 dark:hover:bg-slate-800/80 rounded-full transition-colors text-slate-500 dark:text-slate-400"
                 aria-label="Settings"
               >
-                <Settings size={16} className="text-slate-600 dark:text-slate-400" />
+                <Settings size={16} />
               </button>
               <button
                 onClick={onClose}
-                className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+                className="p-2 hover:bg-slate-100/80 dark:hover:bg-slate-800/80 rounded-full transition-colors text-slate-500 dark:text-slate-400"
                 aria-label="Close"
               >
-                <X size={16} className="text-slate-600 dark:text-slate-400" />
+                <X size={16} />
               </button>
             </div>
           </div>
 
           {/* Timer Display */}
-          <div className="p-6 text-center">
-            {/* Progress Circle */}
-            <div className="relative w-48 h-48 mx-auto mb-6">
-              <svg className="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+          <div className="relative px-6 pb-6 pt-2 text-center">
+            <div className="relative w-56 h-56 mx-auto mb-5">
+              <svg className="w-full h-full -rotate-90" viewBox="0 0 200 200" aria-hidden="true">
                 <circle
-                  cx="50"
-                  cy="50"
-                  r="45"
-                  stroke="currentColor"
-                  strokeWidth="2"
+                  cx="100"
+                  cy="100"
+                  r="88"
                   fill="none"
-                  className="text-slate-200 dark:text-slate-700"
+                  strokeWidth="8"
+                  className={theme.ringTrack}
                 />
-                <circle
-                  cx="50"
-                  cy="50"
-                  r="45"
-                  stroke="currentColor"
-                  strokeWidth="4"
+                <motion.circle
+                  cx="100"
+                  cy="100"
+                  r="88"
                   fill="none"
-                  strokeDasharray={`${2 * Math.PI * 45}`}
-                  strokeDashoffset={`${2 * Math.PI * 45 * (1 - progress / 100)}`}
-                  className={phaseInfo.color}
+                  strokeWidth="8"
                   strokeLinecap="round"
+                  className={theme.ring}
+                  strokeDasharray={circumference}
+                  animate={{ strokeDashoffset }}
+                  transition={{ duration: 0.35, ease: 'easeOut' }}
                 />
               </svg>
-              <div className="absolute inset-0 flex items-center justify-center">
-                <div className="text-center">
-                  <div className={`text-4xl font-bold ${phaseInfo.color}`}>
-                    {formatTime(timeLeft)}
-                  </div>
-                  <div className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-                    Sessions: {sessionsCompleted}
-                  </div>
+              <div className="absolute inset-0 flex flex-col items-center justify-center">
+                <div className={`text-5xl font-semibold tabular-nums tracking-tight ${theme.accent}`}>
+                  {formatTime(timeLeft)}
+                </div>
+                <div className="mt-3 flex items-center gap-1.5" aria-label={`${sessionsCompleted} sessions completed`}>
+                  {Array.from({ length: 4 }).map((_, i) => (
+                    <span
+                      key={i}
+                      className={`h-1.5 w-1.5 rounded-full transition-colors ${
+                        i < filledDots ? theme.dot : 'bg-slate-200 dark:bg-slate-700'
+                      }`}
+                    />
+                  ))}
+                </div>
+                <div className="mt-2 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                  {sessionsCompleted} sessions complete
                 </div>
               </div>
             </div>
 
             {/* Current Task */}
             {currentTask && (
-              <div className="mb-4 p-3 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700">
-                <div className="text-sm text-slate-600 dark:text-slate-400 mb-1">Working on:</div>
+              <div className="mb-5 mx-auto max-w-xs rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-white/70 dark:bg-slate-950/40 px-4 py-3 text-left">
+                <div className="text-[11px] uppercase tracking-wider font-medium text-slate-500 dark:text-slate-400 mb-1">
+                  Working on
+                </div>
                 <div className="font-medium text-slate-900 dark:text-slate-100 truncate">
                   {currentTask.title}
                 </div>
@@ -295,28 +325,28 @@ export default function PomodoroTimer({
             )}
 
             {/* Controls */}
-            <div className="flex items-center justify-center gap-3">
+            <div className="flex items-center justify-center gap-2.5">
               {!isRunning ? (
                 <button
                   onClick={startTimer}
-                  className="flex items-center gap-2 px-6 py-3 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-xl font-medium hover:bg-slate-800 dark:hover:bg-slate-200 transition-colors"
+                  className={`inline-flex items-center gap-2 h-11 px-6 rounded-full font-semibold transition-all active:scale-[0.97] ${theme.button}`}
                 >
-                  <Play size={18} />
+                  <Play size={18} fill="currentColor" />
                   Start
                 </button>
               ) : (
                 <button
                   onClick={pauseTimer}
-                  className="flex items-center gap-2 px-6 py-3 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-xl font-medium hover:bg-slate-800 dark:hover:bg-slate-200 transition-colors"
+                  className="inline-flex items-center gap-2 h-11 px-6 rounded-full font-semibold bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-white transition-all active:scale-[0.97]"
                 >
-                  <Pause size={18} />
+                  <Pause size={18} fill="currentColor" />
                   Pause
                 </button>
               )}
               
               <button
                 onClick={resetTimer}
-                className="p-3 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+                className="h-11 w-11 inline-flex items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
                 aria-label="Reset"
               >
                 <RotateCcw size={18} />
@@ -324,14 +354,14 @@ export default function PomodoroTimer({
               
               <button
                 onClick={skipPhase}
-                className="p-3 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
-                aria-label="Skip"
+                className="h-11 w-11 inline-flex items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+                aria-label="Skip phase"
               >
-                <Square size={18} />
+                <SkipForward size={18} />
               </button>
             </div>
           </div>
-        </div>
+        </motion.div>
 
         {/* Settings Modal */}
         {showSettings && (
@@ -367,73 +397,56 @@ function PomodoroSettings({ customTimes, onSave, onClose }) {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="absolute inset-0 bg-black/50 flex items-center justify-center p-4"
+      className="absolute inset-0 bg-slate-950/50 backdrop-blur-sm flex items-center justify-center p-4 z-10"
     >
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-sm">
-        <div className="flex items-center justify-between p-4 border-b border-slate-200 dark:border-slate-700">
-          <h3 className="font-semibold text-slate-900 dark:text-slate-100">Pomodoro Settings</h3>
+      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-700/80 shadow-2xl w-full max-w-sm overflow-hidden">
+        <div className="flex items-center justify-between px-5 pt-5 pb-3">
+          <h3 className="font-semibold text-slate-900 dark:text-slate-100">Timer settings</h3>
           <button
             onClick={onClose}
-            className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+            className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors"
           >
-            <X size={16} className="text-slate-600 dark:text-slate-400" />
+            <X size={16} className="text-slate-500 dark:text-slate-400" />
           </button>
         </div>
         
-        <div className="p-4 space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-              Work Duration (minutes)
+        <div className="px-5 pb-2 space-y-4">
+          {[
+            { key: 'work', label: 'Focus duration', max: 60 },
+            { key: 'shortBreak', label: 'Short break', max: 30 },
+            { key: 'longBreak', label: 'Long break', max: 60 },
+          ].map(({ key, label, max }) => (
+            <label key={key} className="block">
+              <span className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                {label}
+              </span>
+              <div className="relative">
+                <input
+                  type="number"
+                  min="1"
+                  max={max}
+                  value={times[key] / 60}
+                  onChange={(e) => updateTime(key, parseInt(e.target.value) || 1)}
+                  className="w-full h-11 px-3.5 pr-12 border border-slate-200 dark:border-slate-700 rounded-2xl bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-slate-400/40 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                />
+                <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-slate-400">
+                  min
+                </span>
+              </div>
             </label>
-            <input
-              type="number"
-              min="1"
-              max="60"
-              value={times.work / 60}
-              onChange={(e) => updateTime('work', parseInt(e.target.value) || 1)}
-              className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-            />
-          </div>
-          
-          <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-              Short Break (minutes)
-            </label>
-            <input
-              type="number"
-              min="1"
-              max="30"
-              value={times.shortBreak / 60}
-              onChange={(e) => updateTime('shortBreak', parseInt(e.target.value) || 1)}
-              className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-            />
-          </div>
-          
-          <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-              Long Break (minutes)
-            </label>
-            <input
-              type="number"
-              min="1"
-              max="60"
-              value={times.longBreak / 60}
-              onChange={(e) => updateTime('longBreak', parseInt(e.target.value) || 1)}
-              className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-            />
-          </div>
+          ))}
         </div>
         
-        <div className="flex gap-3 p-4 border-t border-slate-200 dark:border-slate-700">
+        <div className="flex gap-2.5 p-5">
           <button
             onClick={onClose}
-            className="flex-1 px-4 py-2 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+            className="flex-1 h-10 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors font-medium"
           >
             Cancel
           </button>
           <button
             onClick={handleSave}
-            className="flex-1 px-4 py-2 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-lg font-medium hover:bg-slate-800 dark:hover:bg-slate-200 transition-colors"
+            className="flex-1 h-10 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-full font-semibold hover:bg-slate-800 dark:hover:bg-white transition-colors"
           >
             Save
           </button>

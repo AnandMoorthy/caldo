@@ -36,6 +36,7 @@ import SettingsPage from "./components/settings/SettingsPage.jsx";
 import HomePage, { HomeMeshBackground } from "./components/HomePage.jsx";
 import OverviewPage from "./components/OverviewPage.jsx";
 import { loadTasks, saveTasks, loadStreak, saveStreak, loadDensityPreference, saveDensityPreference, loadRecurringSeries, saveRecurringSeries, loadViewPreference, saveViewPreference, loadSidebarCollapsed, saveSidebarCollapsed, loadSnippetsCache, saveSnippetsCache, loadHabbits, saveHabbits } from "./utils/storage";
+import { loadPomodoroDailyStats } from "./utils/pomodoroStats.js";
 import { generateId } from "./utils/uid";
 import { keyFor, monthKeyFromDate, monthKeyFromDateKey, getMonthMapFor } from "./utils/date";
 import { buildSearchIndex, searchTasks } from "./utils/search.js";
@@ -157,13 +158,16 @@ export default function App() {
   // Pomodoro timer state
   const [showFloatingPomodoro, setShowFloatingPomodoro] = useState(false);
   const [currentPomodoroTask, setCurrentPomodoroTask] = useState(null);
+  const [pomodoroAutoStart, setPomodoroAutoStart] = useState(false);
   const [pomodoroRunningState, setPomodoroRunningState] = useState({ 
     isRunning: false, 
     currentTask: null, 
     timeLeft: null, 
     phase: null, 
-    totalTime: null 
+    totalTime: null,
+    endingSoon: false,
   });
+  const [pomodoroDailyStats, setPomodoroDailyStats] = useState(() => loadPomodoroDailyStats());
   const scopeActionRef = useRef(null); // { type: 'delete'|'edit', task }
   const [density, setDensity] = useState(() => (typeof window === 'undefined' ? 'normal' : loadDensityPreference()));
   const [showDensityMenu, setShowDensityMenu] = useState(false);
@@ -2334,23 +2338,30 @@ export default function App() {
   // Pomodoro timer functions
   function openPomodoroTimer(task = null) {
     setCurrentPomodoroTask(task);
+    setPomodoroAutoStart(!!task);
     setShowFloatingPomodoro(true);
   }
 
   function closePomodoroTimer() {
     setShowFloatingPomodoro(false);
     setCurrentPomodoroTask(null);
+    setPomodoroAutoStart(false);
     setPomodoroRunningState({ 
       isRunning: false, 
       currentTask: null, 
       timeLeft: null, 
       phase: null, 
-      totalTime: null 
+      totalTime: null,
+      endingSoon: false,
     });
   }
 
   const handlePomodoroRunningStateChange = useCallback((state) => {
     setPomodoroRunningState(state);
+  }, []);
+
+  const handlePomodoroDailyStatsChange = useCallback((stats) => {
+    setPomodoroDailyStats(stats || loadPomodoroDailyStats());
   }, []);
 
   function handlePomodoroTaskComplete(task) {
@@ -2949,6 +2960,8 @@ export default function App() {
               }) ||
               (Array.isArray(habbits) && habbits.length > 0)
             }
+            pomodoroEnabled={pomodoroEnabled}
+            pomodoroDailyStats={pomodoroDailyStats}
             onChangeTab={setActiveTab}
             onSignIn={signInWithGoogle}
             onOpenToday={() => {
@@ -2973,6 +2986,7 @@ export default function App() {
               setJournalDrawerOpen(true);
             }}
             onOpenOverview={() => setActiveTab('overview')}
+            onOpenPomodoro={pomodoroEnabled ? () => openPomodoroTimer() : null}
             onSelectTask={() => {
               const today = new Date();
               setSelectedDate(today);
@@ -3226,6 +3240,9 @@ export default function App() {
             currentTask={currentPomodoroTask}
             onTaskComplete={handlePomodoroTaskComplete}
             onRunningStateChange={handlePomodoroRunningStateChange}
+            onDailyStatsChange={handlePomodoroDailyStatsChange}
+            autoStart={pomodoroAutoStart}
+            onAutoStartHandled={() => setPomodoroAutoStart(false)}
           />
         )}
 
