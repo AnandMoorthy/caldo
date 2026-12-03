@@ -210,16 +210,31 @@ function TaskCard({ t, onDragStartTask, onToggleDone, onOpenEditModal, onDeleteT
           )}
 
           {isPomodoroRunning && (
-            <div className="mt-1.5">
+            <div className={`mt-1.5 ${pomodoroRunningState.endingSoon ? 'rounded-md ring-1 ring-amber-300/70 dark:ring-amber-400/40 px-1.5 py-1 -mx-1.5' : ''}`}>
               <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400 mb-1">
-                <span className="capitalize">{pomodoroRunningState.phase === 'work' ? 'Focus' : pomodoroRunningState.phase === 'shortBreak' ? 'Short Break' : 'Long Break'}</span>
-                <span className="font-mono">{formatTime(pomodoroRunningState.timeLeft)}</span>
+                <span className="capitalize">
+                  {pomodoroRunningState.endingSoon
+                    ? 'Ending soon'
+                    : pomodoroRunningState.phase === 'work'
+                      ? 'Focus'
+                      : pomodoroRunningState.phase === 'shortBreak'
+                        ? 'Short Break'
+                        : 'Long Break'}
+                </span>
+                <span className={`font-mono ${pomodoroRunningState.endingSoon ? 'text-amber-600 dark:text-amber-400 font-semibold' : ''}`}>
+                  {formatTime(pomodoroRunningState.timeLeft)}
+                </span>
               </div>
               <div className="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-1.5">
                 <motion.div
                   className={`h-1.5 rounded-full ${
-                    pomodoroRunningState.phase === 'work' ? 'bg-red-500' :
-                    pomodoroRunningState.phase === 'shortBreak' ? 'bg-green-500' : 'bg-blue-500'
+                    pomodoroRunningState.endingSoon
+                      ? 'bg-amber-500'
+                      : pomodoroRunningState.phase === 'work'
+                        ? 'bg-red-500'
+                        : pomodoroRunningState.phase === 'shortBreak'
+                          ? 'bg-green-500'
+                          : 'bg-blue-500'
                   }`}
                   initial={{ width: 0 }}
                   animate={{ width: `${getProgressPercentage()}%` }}
@@ -288,16 +303,31 @@ function TaskCard({ t, onDragStartTask, onToggleDone, onOpenEditModal, onDeleteT
                           </div>
                         </div>
                         {isSubtaskPomodoroRunning && (
-                          <div className="ml-6">
+                          <div className={`ml-6 ${pomodoroRunningState.endingSoon ? 'rounded-md ring-1 ring-amber-300/70 dark:ring-amber-400/40 px-1.5 py-1' : ''}`}>
                             <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 mb-1">
-                              <span className="capitalize">{pomodoroRunningState.phase === 'work' ? 'Focus' : pomodoroRunningState.phase === 'shortBreak' ? 'Short Break' : 'Long Break'}</span>
-                              <span className="font-mono">{formatTime(pomodoroRunningState.timeLeft)}</span>
+                              <span className="capitalize">
+                                {pomodoroRunningState.endingSoon
+                                  ? 'Ending soon'
+                                  : pomodoroRunningState.phase === 'work'
+                                    ? 'Focus'
+                                    : pomodoroRunningState.phase === 'shortBreak'
+                                      ? 'Short Break'
+                                      : 'Long Break'}
+                              </span>
+                              <span className={`font-mono ${pomodoroRunningState.endingSoon ? 'text-amber-600 dark:text-amber-400 font-semibold' : ''}`}>
+                                {formatTime(pomodoroRunningState.timeLeft)}
+                              </span>
                             </div>
                             <div className="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-1.5">
                               <motion.div
                                 className={`h-1.5 rounded-full ${
-                                  pomodoroRunningState.phase === 'work' ? 'bg-red-500' :
-                                  pomodoroRunningState.phase === 'shortBreak' ? 'bg-green-500' : 'bg-blue-500'
+                                  pomodoroRunningState.endingSoon
+                                    ? 'bg-amber-500'
+                                    : pomodoroRunningState.phase === 'work'
+                                      ? 'bg-red-500'
+                                      : pomodoroRunningState.phase === 'shortBreak'
+                                        ? 'bg-green-500'
+                                        : 'bg-blue-500'
                                 }`}
                                 initial={{ width: 0 }}
                                 animate={{ width: `${getProgressPercentage()}%` }}

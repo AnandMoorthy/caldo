@@ -2,6 +2,10 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Play, Pause, RotateCcw, X, Settings, Coffee, Focus, SkipForward } from "lucide-react";
 import { parseISO, isAfter, startOfDay, isBefore, endOfDay } from "date-fns";
+import { recordPomodoroFocusSession } from "../utils/pomodoroStats.js";
+
+const SNOOZE_SECONDS = 5 * 60;
+const GENTLE_CUE_SECONDS = 15;
 
 const POMODORO_PHASES = {
   WORK: 'work',
@@ -56,10 +60,14 @@ export default function FloatingPomodoro({
   onClose, 
   currentTask = null,
   onTaskComplete = null,
-  onRunningStateChange = null
+  onRunningStateChange = null,
+  onDailyStatsChange = null,
+  autoStart = false,
+  onAutoStartHandled = null,
 }) {
   const [phase, setPhase] = useState(POMODORO_PHASES.WORK);
   const [timeLeft, setTimeLeft] = useState(DEFAULT_TIMES.work);
+  const [phaseDuration, setPhaseDuration] = useState(DEFAULT_TIMES.work);
   const [isRunning, setIsRunning] = useState(false);
   const [sessionsCompleted, setSessionsCompleted] = useState(0);
   const [customTimes, setCustomTimes] = useState(DEFAULT_TIMES);
@@ -69,6 +77,7 @@ export default function FloatingPomodoro({
   const [currentTaskId, setCurrentTaskId] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
   const [settings, setSettings] = useState(customTimes);
+  const gentleCuePlayedRef = useRef(false);
   
   // Check if Pomodoro should be disabled based on task date
   const isPomodoroDisabled = () => {
@@ -87,19 +96,22 @@ export default function FloatingPomodoro({
   const intervalRef = useRef(null);
   const widgetRef = useRef(null);
 
-  // Load settings
+  // Load settings once on mount (do not reset the active phase timer)
   useEffect(() => {
     const saved = localStorage.getItem('pomodoro_settings');
     if (saved) {
       try {
-        const settings = JSON.parse(saved);
-        setCustomTimes(prev => ({ ...prev, ...settings.times }));
-        setTimeLeft(settings.times[phase] || DEFAULT_TIMES[phase]);
+        const parsed = JSON.parse(saved);
+        const times = { ...DEFAULT_TIMES, ...(parsed.times || {}) };
+        setCustomTimes(times);
+        setSettings(times);
+        setTimeLeft(times.work);
+        setPhaseDuration(times.work);
       } catch (e) {
         console.warn('Failed to load Pomodoro settings');
       }
     }
-  }, [phase]);
+  }, []);
 
   // Get widget dimensions based on screen size
   const getWidgetDimensions = () => {
@@ -123,16 +135,16 @@ export default function FloatingPomodoro({
     const dimensions = getWidgetDimensions();
     
     if (isMobile) {
-      // Center horizontally, position near top on mobile
+      // Center horizontally, sit above the bottom nav so task actions stay clickable
       return {
         x: (window.innerWidth - dimensions.width) / 2,
-        y: 80
+        y: getMaxY(dimensions)
       };
     } else {
-      // Top right corner on desktop
+      // Bottom-right above the view island / chrome
       return {
         x: window.innerWidth - dimensions.width - 20,
-        y: 80
+        y: getMaxY(dimensions)
       };
     }
   };
@@ -171,11 +183,13 @@ export default function FloatingPomodoro({
       setIsRunning(false);
       setPhase(POMODORO_PHASES.WORK);
       setTimeLeft(customTimes.work);
+      setPhaseDuration(customTimes.work);
       setSessionsCompleted(0);
+      gentleCuePlayedRef.current = false;
     }
   }, [currentTask, currentTaskId, customTimes.work]);
 
-  // Notify parent component when running state changes
+  // Notify parent component when running state changes (shared with task list UI)
   useEffect(() => {
     if (onRunningStateChange) {
       onRunningStateChange({
@@ -183,10 +197,11 @@ export default function FloatingPomodoro({
         currentTask: isRunning ? currentTask : null,
         timeLeft: isRunning ? timeLeft : null,
         phase: isRunning ? phase : null,
-        totalTime: isRunning ? customTimes[phase] : null
+        totalTime: isRunning ? phaseDuration : null,
+        endingSoon: isRunning && timeLeft > 0 && timeLeft <= GENTLE_CUE_SECONDS,
       });
     }
-  }, [isRunning, currentTask, timeLeft, phase, customTimes, onRunningStateChange]);
+  }, [isRunning, currentTask, timeLeft, phase, phaseDuration, onRunningStateChange]);
 
   // Save position to localStorage
   const savePosition = (newPosition) => {
@@ -202,6 +217,8 @@ export default function FloatingPomodoro({
     // Update current timer if it's not running
     if (!isRunning) {
       setTimeLeft(newTimes[phase]);
+      setPhaseDuration(newTimes[phase]);
+      gentleCuePlayedRef.current = false;
     }
   };
 
@@ -251,28 +268,62 @@ export default function FloatingPomodoro({
     }
   }, []);
 
-  const playNotificationSound = () => {
+  // Soft cue in the final seconds before the phase ends
+  useEffect(() => {
+    if (!isRunning || timeLeft <= 0 || timeLeft > GENTLE_CUE_SECONDS) {
+      if (!isRunning || timeLeft > GENTLE_CUE_SECONDS) {
+        gentleCuePlayedRef.current = false;
+      }
+      return;
+    }
+    if (!gentleCuePlayedRef.current) {
+      gentleCuePlayedRef.current = true;
+      playGentleCueSound();
+    }
+  }, [isRunning, timeLeft]);
+
+  // Auto-start when launched from a task (same shared timer instance)
+  useEffect(() => {
+    if (!isVisible || !autoStart) return;
+    if (isPomodoroDisabled()) {
+      if (onAutoStartHandled) onAutoStartHandled();
+      return;
+    }
+    setIsRunning(true);
+    if (onAutoStartHandled) onAutoStartHandled();
+  }, [isVisible, autoStart]);
+
+  const playTone = ({ frequency = 800, duration = 0.5, volume = 0.3, glideTo = null }) => {
     try {
-      // Create a simple beep sound using Web Audio API
       const audioContext = new (window.AudioContext || window.webkitAudioContext)();
       const oscillator = audioContext.createOscillator();
       const gainNode = audioContext.createGain();
-      
+
       oscillator.connect(gainNode);
       gainNode.connect(audioContext.destination);
-      
-      oscillator.frequency.setValueAtTime(800, audioContext.currentTime);
-      oscillator.frequency.setValueAtTime(600, audioContext.currentTime + 0.1);
-      oscillator.frequency.setValueAtTime(800, audioContext.currentTime + 0.2);
-      
-      gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
-      gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
-      
+
+      oscillator.frequency.setValueAtTime(frequency, audioContext.currentTime);
+      if (glideTo != null) {
+        oscillator.frequency.exponentialRampToValueAtTime(glideTo, audioContext.currentTime + duration * 0.85);
+      }
+
+      gainNode.gain.setValueAtTime(volume, audioContext.currentTime);
+      gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + duration);
+
       oscillator.start(audioContext.currentTime);
-      oscillator.stop(audioContext.currentTime + 0.5);
+      oscillator.stop(audioContext.currentTime + duration);
     } catch (error) {
       console.warn('Could not play notification sound:', error);
     }
+  };
+
+  const playNotificationSound = () => {
+    playTone({ frequency: 800, duration: 0.5, volume: 0.3, glideTo: 600 });
+  };
+
+  const playGentleCueSound = () => {
+    // Soft low chime before the final alarm
+    playTone({ frequency: 440, duration: 0.35, volume: 0.08, glideTo: 330 });
   };
 
   const showNotification = (title, body) => {
@@ -300,20 +351,30 @@ export default function FloatingPomodoro({
     }
   };
 
+  const beginPhase = (nextPhase, seconds) => {
+    setPhase(nextPhase);
+    setTimeLeft(seconds);
+    setPhaseDuration(seconds);
+    gentleCuePlayedRef.current = false;
+  };
+
   const handlePhaseComplete = () => {
     setIsRunning(false);
+    gentleCuePlayedRef.current = false;
     
     if (phase === POMODORO_PHASES.WORK) {
       const newSessions = sessionsCompleted + 1;
       setSessionsCompleted(newSessions);
+
+      // Persist daily focus stats for Home (works for header + task-list starts)
+      const stats = recordPomodoroFocusSession(phaseDuration);
+      if (onDailyStatsChange) onDailyStatsChange(stats);
       
       if (newSessions % 4 === 0) {
-        setPhase(POMODORO_PHASES.LONG_BREAK);
-        setTimeLeft(customTimes.longBreak);
+        beginPhase(POMODORO_PHASES.LONG_BREAK, customTimes.longBreak);
         showNotification('Long Break Time!', getNotificationMessage(POMODORO_PHASES.LONG_BREAK));
       } else {
-        setPhase(POMODORO_PHASES.SHORT_BREAK);
-        setTimeLeft(customTimes.shortBreak);
+        beginPhase(POMODORO_PHASES.SHORT_BREAK, customTimes.shortBreak);
         showNotification('Break Time!', getNotificationMessage(POMODORO_PHASES.SHORT_BREAK));
       }
       
@@ -322,8 +383,7 @@ export default function FloatingPomodoro({
         onTaskComplete(currentTask);
       }
     } else {
-      setPhase(POMODORO_PHASES.WORK);
-      setTimeLeft(customTimes.work);
+      beginPhase(POMODORO_PHASES.WORK, customTimes.work);
       showNotification('Work Time!', getNotificationMessage(POMODORO_PHASES.WORK));
     }
   };
@@ -340,18 +400,24 @@ export default function FloatingPomodoro({
   const resetTimer = () => {
     setIsRunning(false);
     setTimeLeft(customTimes[phase]);
+    setPhaseDuration(customTimes[phase]);
+    gentleCuePlayedRef.current = false;
   };
 
   const skipPhase = () => {
     // Advance phase without counting a completed focus session or marking the task done
     setIsRunning(false);
     if (phase === POMODORO_PHASES.WORK) {
-      setPhase(POMODORO_PHASES.SHORT_BREAK);
-      setTimeLeft(customTimes.shortBreak);
+      beginPhase(POMODORO_PHASES.SHORT_BREAK, customTimes.shortBreak);
     } else {
-      setPhase(POMODORO_PHASES.WORK);
-      setTimeLeft(customTimes.work);
+      beginPhase(POMODORO_PHASES.WORK, customTimes.work);
     }
+  };
+
+  const snoozeFiveMinutes = () => {
+    setTimeLeft((prev) => prev + SNOOZE_SECONDS);
+    setPhaseDuration((prev) => prev + SNOOZE_SECONDS);
+    gentleCuePlayedRef.current = false;
   };
 
   const formatTime = (seconds) => {
@@ -499,7 +565,7 @@ export default function FloatingPomodoro({
   const isMobile = typeof window !== 'undefined' && window.innerWidth < 640;
   const theme = PHASE_THEME[phase] || PHASE_THEME[POMODORO_PHASES.WORK];
   const PhaseIcon = theme.icon;
-  const total = customTimes[phase] || 1;
+  const total = phaseDuration || customTimes[phase] || 1;
   const progress = Math.min(100, Math.max(0, ((total - timeLeft) / total) * 100));
   const circumference = 2 * Math.PI * 28;
   const strokeDashoffset = circumference * (1 - progress / 100);
@@ -508,14 +574,23 @@ export default function FloatingPomodoro({
     ? 4
     : sessionsCompleted % 4;
   const disabled = isPomodoroDisabled();
+  const endingSoon = isRunning && timeLeft > 0 && timeLeft <= GENTLE_CUE_SECONDS;
 
   return (
     <motion.div
       ref={widgetRef}
       initial={{ opacity: 0, scale: 0.92, y: 8 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
+      animate={
+        endingSoon
+          ? { opacity: [1, 0.82, 1], scale: [1, 1.02, 1], y: 0 }
+          : { opacity: 1, scale: 1, y: 0 }
+      }
       exit={{ opacity: 0, scale: 0.92, y: 8 }}
-      transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+      transition={
+        endingSoon
+          ? { duration: 1.4, repeat: Infinity, ease: 'easeInOut' }
+          : { type: 'spring', stiffness: 420, damping: 28 }
+      }
       style={{
         position: 'fixed',
         left: position.x,
@@ -540,9 +615,18 @@ export default function FloatingPomodoro({
         });
       } : undefined}
     >
-      <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl shadow-[0_12px_40px_-12px_rgba(15,23,42,0.35)] dark:shadow-[0_12px_40px_-12px_rgba(0,0,0,0.65)]">
+      <div
+        className={`relative overflow-hidden rounded-2xl border bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl shadow-[0_12px_40px_-12px_rgba(15,23,42,0.35)] dark:shadow-[0_12px_40px_-12px_rgba(0,0,0,0.65)] transition-[border-color,box-shadow] duration-300 ${
+          endingSoon
+            ? 'border-amber-300/90 dark:border-amber-400/50 shadow-[0_0_0_4px_rgba(251,191,36,0.18)]'
+            : 'border-slate-200/80 dark:border-slate-700/80'
+        }`}
+      >
         {/* Soft phase wash */}
         <div className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${theme.soft}`} />
+        {endingSoon && (
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-amber-400/10 via-transparent to-transparent" />
+        )}
 
         {/* Top chrome */}
         <div className="relative flex items-center justify-between gap-2 px-3.5 pt-3 pb-1">
@@ -595,7 +679,7 @@ export default function FloatingPomodoro({
                 r="28"
                 fill="none"
                 strokeWidth="4"
-                className={theme.ringTrack}
+                className={endingSoon ? 'stroke-amber-400/25 dark:stroke-amber-300/20' : theme.ringTrack}
               />
               <motion.circle
                 cx="32"
@@ -604,14 +688,14 @@ export default function FloatingPomodoro({
                 fill="none"
                 strokeWidth="4"
                 strokeLinecap="round"
-                className={theme.ring}
+                className={endingSoon ? 'stroke-amber-500 dark:stroke-amber-400' : theme.ring}
                 strokeDasharray={circumference}
                 animate={{ strokeDashoffset }}
                 transition={{ duration: 0.35, ease: 'easeOut' }}
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className={`text-lg font-semibold tabular-nums tracking-tight leading-none ${theme.accent}`}>
+              <span className={`text-lg font-semibold tabular-nums tracking-tight leading-none ${endingSoon ? 'text-amber-600 dark:text-amber-400' : theme.accent}`}>
                 {formatTime(timeLeft)}
               </span>
               {isRunning && (
@@ -625,7 +709,7 @@ export default function FloatingPomodoro({
           </div>
 
           <div className="flex-1 min-w-0 flex flex-col gap-2.5">
-            {/* Session dots */}
+            {/* Session dots + snooze */}
             <div className="flex items-center gap-2">
               <div className="flex items-center gap-1.5" aria-label={`${sessionsCompleted} sessions completed`}>
                 {Array.from({ length: 4 }).map((_, i) => (
@@ -642,6 +726,25 @@ export default function FloatingPomodoro({
               <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
                 {sessionsCompleted} done
               </span>
+              {endingSoon && (
+                <span className="text-[10px] font-semibold uppercase tracking-wide text-amber-600 dark:text-amber-400">
+                  Ending
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={snoozeFiveMinutes}
+                disabled={disabled}
+                className={`ml-auto h-6 px-2 rounded-full text-[11px] font-semibold tabular-nums transition-colors ${
+                  disabled
+                    ? 'text-slate-300 dark:text-slate-600 cursor-not-allowed'
+                    : 'bg-slate-100/90 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                }`}
+                aria-label="Add five minutes"
+                title="Add 5 minutes"
+              >
+                +5
+              </button>
             </div>
 
             {/* Controls */}
@@ -691,7 +794,7 @@ export default function FloatingPomodoro({
         {/* Bottom progress hairline — only draws once the session has progressed */}
         <div className="relative h-0.5 w-full">
           <motion.div
-            className={`h-full ${theme.progress}`}
+            className={`h-full ${endingSoon ? 'bg-amber-500 dark:bg-amber-400' : theme.progress}`}
             initial={false}
             animate={{ width: `${progress}%`, opacity: progress > 0 ? 1 : 0 }}
             transition={{ duration: 0.35, ease: 'easeOut' }}
