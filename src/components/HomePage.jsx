@@ -7,7 +7,6 @@ import {
   BookOpenText,
   Sparkles,
   Target,
-  Flame,
   Plus,
   ChevronRight,
   LogIn,
@@ -317,7 +316,6 @@ function GistView({
   taskTotal,
   taskDone,
   incompleteTasks,
-  streakCurrent,
   habitsTotal,
   habitsDone,
   journalToday,
@@ -384,12 +382,15 @@ function GistView({
                 accent="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"
                 onClick={() => onOpenToday && onOpenToday()}
               />
-              <StatChip
-                icon={Flame}
-                value={streakCurrent || 0}
-                label="Streak"
-                accent="bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300"
-              />
+              {pomodoroEnabled && (
+                <StatChip
+                  icon={Timer}
+                  value={focusSessions > 0 ? `${focusSessions} · ${focusLabel}` : "—"}
+                  label="Pomodoro"
+                  accent="bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300"
+                  onClick={() => onOpenPomodoro && onOpenPomodoro()}
+                />
+              )}
               <StatChip
                 icon={Target}
                 value={`${habitsDone}/${habitsTotal}`}
@@ -410,15 +411,6 @@ function GistView({
                   onOpenJournal && onOpenJournal();
                 }}
               />
-              {pomodoroEnabled && (
-                <StatChip
-                  icon={Timer}
-                  value={focusSessions > 0 ? `${focusSessions} · ${focusLabel}` : "—"}
-                  label="Focus"
-                  accent="bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300"
-                  onClick={() => onOpenPomodoro && onOpenPomodoro()}
-                />
-              )}
             </div>
           </motion.div>
 
@@ -593,7 +585,6 @@ export default function HomePage({
           taskTotal={taskTotal}
           taskDone={taskDone}
           incompleteTasks={incompleteTasks}
-          streakCurrent={streak?.current || 0}
           habitsTotal={habitsTotal}
           habitsDone={habitsDone}
           journalToday={journalToday}
