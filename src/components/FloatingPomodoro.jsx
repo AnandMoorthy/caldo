@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { motion } from "framer-motion";
-import { Clock, Play, Pause, Square, X, Grip, Settings } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Play, Pause, RotateCcw, X, Settings, Coffee, Focus, SkipForward } from "lucide-react";
 import { parseISO, isAfter, startOfDay, isBefore, endOfDay } from "date-fns";
 
 const POMODORO_PHASES = {
@@ -13,6 +13,42 @@ const DEFAULT_TIMES = {
   work: 25 * 60,
   shortBreak: 5 * 60,
   longBreak: 15 * 60
+};
+
+const PHASE_THEME = {
+  [POMODORO_PHASES.WORK]: {
+    label: 'Focus',
+    accent: 'text-rose-600 dark:text-rose-400',
+    ring: 'stroke-rose-500 dark:stroke-rose-400',
+    ringTrack: 'stroke-rose-500/15 dark:stroke-rose-400/20',
+    soft: 'from-rose-500/10 via-transparent to-transparent dark:from-rose-500/15',
+    progress: 'bg-rose-500 dark:bg-rose-400',
+    dot: 'bg-rose-500 dark:bg-rose-400',
+    button: 'bg-rose-600 hover:bg-rose-500 dark:bg-rose-500 dark:hover:bg-rose-400 text-white',
+    icon: Focus,
+  },
+  [POMODORO_PHASES.SHORT_BREAK]: {
+    label: 'Break',
+    accent: 'text-emerald-600 dark:text-emerald-400',
+    ring: 'stroke-emerald-500 dark:stroke-emerald-400',
+    ringTrack: 'stroke-emerald-500/15 dark:stroke-emerald-400/20',
+    soft: 'from-emerald-500/10 via-transparent to-transparent dark:from-emerald-500/15',
+    progress: 'bg-emerald-500 dark:bg-emerald-400',
+    dot: 'bg-emerald-500 dark:bg-emerald-400',
+    button: 'bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white',
+    icon: Coffee,
+  },
+  [POMODORO_PHASES.LONG_BREAK]: {
+    label: 'Long Break',
+    accent: 'text-sky-600 dark:text-sky-400',
+    ring: 'stroke-sky-500 dark:stroke-sky-400',
+    ringTrack: 'stroke-sky-500/15 dark:stroke-sky-400/20',
+    soft: 'from-sky-500/10 via-transparent to-transparent dark:from-sky-500/15',
+    progress: 'bg-sky-500 dark:bg-sky-400',
+    dot: 'bg-sky-500 dark:bg-sky-400',
+    button: 'bg-sky-600 hover:bg-sky-500 dark:bg-sky-500 dark:hover:bg-sky-400 text-white',
+    icon: Coffee,
+  },
 };
 
 export default function FloatingPomodoro({ 
@@ -69,8 +105,8 @@ export default function FloatingPomodoro({
   const getWidgetDimensions = () => {
     const isMobile = window.innerWidth < 640; // sm breakpoint
     return {
-      width: isMobile ? Math.min(320, window.innerWidth - 32) : 288, // w-72 = 288px on desktop
-      height: isMobile ? 140 : 120
+      width: isMobile ? Math.min(340, window.innerWidth - 24) : 320,
+      height: showSettings ? (isMobile ? 268 : 248) : (isMobile ? 156 : 148)
     };
   };
 
@@ -104,7 +140,6 @@ export default function FloatingPomodoro({
   // Load position from localStorage
   useEffect(() => {
     const saved = localStorage.getItem('pomodoro_position');
-    const isMobile = window.innerWidth < 640;
     const dimensions = getWidgetDimensions();
     
     if (saved) {
@@ -307,54 +342,27 @@ export default function FloatingPomodoro({
     setTimeLeft(customTimes[phase]);
   };
 
+  const skipPhase = () => {
+    // Advance phase without counting a completed focus session or marking the task done
+    setIsRunning(false);
+    if (phase === POMODORO_PHASES.WORK) {
+      setPhase(POMODORO_PHASES.SHORT_BREAK);
+      setTimeLeft(customTimes.shortBreak);
+    } else {
+      setPhase(POMODORO_PHASES.WORK);
+      setTimeLeft(customTimes.work);
+    }
+  };
+
   const formatTime = (seconds) => {
     const mins = Math.floor(seconds / 60);
     const secs = seconds % 60;
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
-  const getPhaseColor = () => {
-    switch (phase) {
-      case POMODORO_PHASES.WORK:
-        return 'text-red-600 dark:text-red-400';
-      case POMODORO_PHASES.SHORT_BREAK:
-        return 'text-green-600 dark:text-green-400';
-      case POMODORO_PHASES.LONG_BREAK:
-        return 'text-blue-600 dark:text-blue-400';
-      default:
-        return 'text-red-600 dark:text-red-400';
-    }
-  };
-
-  const getPhaseLabel = () => {
-    switch (phase) {
-      case POMODORO_PHASES.WORK:
-        return 'Focus';
-      case POMODORO_PHASES.SHORT_BREAK:
-        return 'Break';
-      case POMODORO_PHASES.LONG_BREAK:
-        return 'Long Break';
-      default:
-        return 'Focus';
-    }
-  };
-
-  const getPhaseBgColor = () => {
-    switch (phase) {
-      case POMODORO_PHASES.WORK:
-        return 'border-red-200 dark:border-red-800';
-      case POMODORO_PHASES.SHORT_BREAK:
-        return 'border-green-200 dark:border-green-800';
-      case POMODORO_PHASES.LONG_BREAK:
-        return 'border-blue-200 dark:border-blue-800';
-      default:
-        return 'border-red-200 dark:border-red-800';
-    }
-  };
-
   // Drag handling
   const handleMouseDown = (e) => {
-    if (e.target.closest('button')) return; // Don't drag when clicking buttons
+    if (e.target.closest('button') || e.target.closest('input')) return;
     
     setIsDragging(true);
     const rect = widgetRef.current.getBoundingClientRect();
@@ -410,7 +418,7 @@ export default function FloatingPomodoro({
     newPosition.y = Math.max(0, Math.min(newPosition.y, maxY));
     
     setPosition(newPosition);
-  }, [isDragging, dragOffset]);
+  }, [isDragging, dragOffset, showSettings]);
 
   const handleTouchEnd = useCallback((e) => {
     if (isDragging) {
@@ -460,9 +468,9 @@ export default function FloatingPomodoro({
 
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
-  }, []);
+  }, [showSettings]);
 
-  // Validate and fix position when widget becomes visible
+  // Validate and fix position when widget becomes visible or settings expand
   useEffect(() => {
     if (isVisible) {
       const dimensions = getWidgetDimensions();
@@ -472,24 +480,42 @@ export default function FloatingPomodoro({
       setPosition(prev => {
         // If position is invalid, reset to default
         if (prev.x < 0 || prev.x > maxX || prev.y < 0 || prev.y > maxY) {
-          return getDefaultPosition();
+          return {
+            x: Math.max(0, Math.min(prev.x, maxX)),
+            y: Math.max(0, Math.min(prev.y, maxY))
+          };
         }
-        return prev;
+        return {
+          x: Math.max(0, Math.min(prev.x, maxX)),
+          y: Math.max(0, Math.min(prev.y, maxY))
+        };
       });
     }
-  }, [isVisible]);
+  }, [isVisible, showSettings]);
 
   if (!isVisible) return null;
 
   const dimensions = getWidgetDimensions();
   const isMobile = typeof window !== 'undefined' && window.innerWidth < 640;
+  const theme = PHASE_THEME[phase] || PHASE_THEME[POMODORO_PHASES.WORK];
+  const PhaseIcon = theme.icon;
+  const total = customTimes[phase] || 1;
+  const progress = Math.min(100, Math.max(0, ((total - timeLeft) / total) * 100));
+  const circumference = 2 * Math.PI * 28;
+  const strokeDashoffset = circumference * (1 - progress / 100);
+  // When long break starts after 4 sessions, show all 4 filled
+  const filledDots = phase === POMODORO_PHASES.LONG_BREAK && sessionsCompleted > 0 && sessionsCompleted % 4 === 0
+    ? 4
+    : sessionsCompleted % 4;
+  const disabled = isPomodoroDisabled();
 
   return (
     <motion.div
       ref={widgetRef}
-      initial={{ opacity: 0, scale: 0.8 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.8 }}
+      initial={{ opacity: 0, scale: 0.92, y: 8 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.92, y: 8 }}
+      transition={{ type: 'spring', stiffness: 420, damping: 28 }}
       style={{
         position: 'fixed',
         left: position.x,
@@ -498,11 +524,11 @@ export default function FloatingPomodoro({
         zIndex: 60,
         ...(isMobile && { touchAction: 'none' }),
       }}
-      className={`border-2 rounded-lg shadow-lg bg-white dark:bg-slate-900 ${isMobile ? 'cursor-default' : 'cursor-move'} select-none ${getPhaseBgColor()}`}
+      className={`${isMobile ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'} select-none`}
       onMouseDown={isMobile ? undefined : handleMouseDown}
       onTouchStart={isMobile ? (e) => {
         // Allow dragging on mobile with touch
-        if (e.target.closest('button')) return;
+        if (e.target.closest('button') || e.target.closest('input')) return;
         e.preventDefault();
         e.stopPropagation();
         setIsDragging(true);
@@ -514,161 +540,230 @@ export default function FloatingPomodoro({
         });
       } : undefined}
     >
-      {/* Header */}
-      <div className="flex items-center justify-between px-3 py-2 border-b border-slate-200 dark:border-slate-700">
-        <div className="flex items-center gap-2 flex-1 min-w-0">
-          <Clock size={14} className={getPhaseColor()} />
-          <span className={`text-xs font-medium ${getPhaseColor()}`}>
-            {getPhaseLabel()}
-          </span>
-          {isPomodoroDisabled() && (
-            <span className="text-xs text-amber-600 dark:text-amber-400 font-medium">
-              (Today only)
+      <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl shadow-[0_12px_40px_-12px_rgba(15,23,42,0.35)] dark:shadow-[0_12px_40px_-12px_rgba(0,0,0,0.65)]">
+        {/* Soft phase wash */}
+        <div className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${theme.soft}`} />
+
+        {/* Top chrome */}
+        <div className="relative flex items-center justify-between gap-2 px-3.5 pt-3 pb-1">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold tracking-wide ${theme.accent} bg-white/70 dark:bg-slate-950/40 border border-slate-200/70 dark:border-slate-700/70`}>
+              <PhaseIcon size={12} strokeWidth={2.5} />
+              {theme.label}
             </span>
-          )}
-          {currentTask && (
-            <>
-              <span className="text-xs text-slate-400 dark:text-slate-500">•</span>
-              <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+            {disabled && (
+              <span className="text-[10px] font-medium text-amber-600 dark:text-amber-400 whitespace-nowrap">
+                Today only
+              </span>
+            )}
+            {currentTask && (
+              <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300 truncate">
                 {currentTask.title}
               </span>
-            </>
-          )}
-        </div>
-        <div className="flex items-center gap-1">
-          <button
-            onClick={() => setShowSettings(!showSettings)}
-            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:p-1 inline-flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 rounded transition-colors touch-manipulation"
-            aria-label="Settings"
-          >
-            <Settings size={16} className="text-slate-600 dark:text-slate-400" />
-          </button>
-          <button
-            onClick={onClose}
-            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:p-1 inline-flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 rounded transition-colors touch-manipulation"
-            aria-label="Close"
-          >
-            <X size={12} className="text-slate-600 dark:text-slate-400" />
-          </button>
-        </div>
-      </div>
-
-      {/* Main Content - Compact Horizontal Layout */}
-      <div className="flex items-center justify-between p-3">
-        {/* Timer Display - Left Side */}
-        <div className="flex-1 min-w-0">
-          <div className={`text-2xl font-mono font-bold ${getPhaseColor()} mb-1`}>
-            {formatTime(timeLeft)}
+            )}
           </div>
-          <div className="flex items-center gap-1 text-xs">
-            <div className="w-1.5 h-1.5 bg-slate-400 dark:bg-slate-500 rounded-full"></div>
-            <span className="text-slate-500 dark:text-slate-400">
-              {sessionsCompleted} sessions
-            </span>
-          </div>
-        </div>
-
-        {/* Controls - Right Side */}
-        <div className="flex items-center gap-1 ml-3">
-          {!isRunning ? (
+          <div className="flex items-center gap-0.5 shrink-0">
             <button
-              onClick={startTimer}
-              disabled={isPomodoroDisabled()}
-              className={`flex items-center gap-1 px-3 py-2 rounded text-sm font-medium transition-colors ${
-                isPomodoroDisabled()
-                  ? 'bg-slate-200 dark:bg-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed'
-                  : 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-200'
+              onClick={() => setShowSettings(!showSettings)}
+              className={`min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 sm:p-1.5 inline-flex items-center justify-center rounded-full transition-colors touch-manipulation ${
+                showSettings
+                  ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+                  : 'hover:bg-slate-100/80 dark:hover:bg-slate-800/80 text-slate-500 dark:text-slate-400'
               }`}
+              aria-label="Settings"
             >
-              <Play size={14} />
-              Start
+              <Settings size={14} />
             </button>
-          ) : (
             <button
-              onClick={pauseTimer}
-              className="flex items-center gap-1 px-3 py-2 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded text-sm font-medium hover:bg-slate-800 dark:hover:bg-slate-200 transition-colors"
+              onClick={onClose}
+              className="min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 sm:p-1.5 inline-flex items-center justify-center rounded-full hover:bg-slate-100/80 dark:hover:bg-slate-800/80 text-slate-500 dark:text-slate-400 transition-colors touch-manipulation"
+              aria-label="Close"
             >
-              <Pause size={14} />
-              Pause
+              <X size={14} />
             </button>
-          )}
-          
-          <button
-            onClick={resetTimer}
-            className="p-2 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
-            aria-label="Reset"
-          >
-            <Square size={14} />
-          </button>
+          </div>
         </div>
-      </div>
 
-      {/* Inline Settings */}
-      {showSettings && (
-        <div className="border-t border-slate-200 dark:border-slate-700 p-3 space-y-2">
-          <h4 className="text-xs font-medium text-slate-900 dark:text-slate-100">Timer Settings</h4>
-          
-          <div className="grid grid-cols-3 gap-2">
-            <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Work (min)
-              </label>
-              <input
-                type="number"
-                min="1"
-                max="60"
-                value={Math.floor(settings.work / 60)}
-                onChange={(e) => updateSetting('work', parseInt(e.target.value) || 1)}
-                className="w-full px-2 py-1 text-xs border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+        {/* Main content */}
+        <div className="relative flex items-center gap-3 px-3.5 pb-3 pt-1">
+          {/* Progress ring + time */}
+          <div className="relative w-[76px] h-[76px] shrink-0">
+            <svg className="w-full h-full -rotate-90" viewBox="0 0 64 64" aria-hidden="true">
+              <circle
+                cx="32"
+                cy="32"
+                r="28"
+                fill="none"
+                strokeWidth="4"
+                className={theme.ringTrack}
               />
-            </div>
-            
-            <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Short (min)
-              </label>
-              <input
-                type="number"
-                min="1"
-                max="30"
-                value={Math.floor(settings.shortBreak / 60)}
-                onChange={(e) => updateSetting('shortBreak', parseInt(e.target.value) || 1)}
-                className="w-full px-2 py-1 text-xs border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+              <motion.circle
+                cx="32"
+                cy="32"
+                r="28"
+                fill="none"
+                strokeWidth="4"
+                strokeLinecap="round"
+                className={theme.ring}
+                strokeDasharray={circumference}
+                animate={{ strokeDashoffset }}
+                transition={{ duration: 0.35, ease: 'easeOut' }}
               />
-            </div>
-            
-            <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Long (min)
-              </label>
-              <input
-                type="number"
-                min="1"
-                max="60"
-                value={Math.floor(settings.longBreak / 60)}
-                onChange={(e) => updateSetting('longBreak', parseInt(e.target.value) || 1)}
-                className="w-full px-2 py-1 text-xs border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-              />
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <span className={`text-lg font-semibold tabular-nums tracking-tight leading-none ${theme.accent}`}>
+                {formatTime(timeLeft)}
+              </span>
+              {isRunning && (
+                <motion.span
+                  className={`mt-1 h-1 w-1 rounded-full ${theme.dot}`}
+                  animate={{ opacity: [1, 0.25, 1], scale: [1, 0.85, 1] }}
+                  transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut' }}
+                />
+              )}
             </div>
           </div>
-          
-          <div className="flex gap-2 pt-1">
-            <button
-              onClick={() => setShowSettings(false)}
-              className="flex-1 px-2 py-1 text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={handleSaveSettings}
-              className="flex-1 px-2 py-1 text-xs bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded font-medium hover:bg-slate-800 dark:hover:bg-slate-200 transition-colors"
-            >
-              Save
-            </button>
+
+          <div className="flex-1 min-w-0 flex flex-col gap-2.5">
+            {/* Session dots */}
+            <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5" aria-label={`${sessionsCompleted} sessions completed`}>
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <span
+                    key={i}
+                    className={`h-1.5 w-1.5 rounded-full transition-colors ${
+                      i < filledDots
+                        ? theme.dot
+                        : 'bg-slate-200 dark:bg-slate-700'
+                    }`}
+                  />
+                ))}
+              </div>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                {sessionsCompleted} done
+              </span>
+            </div>
+
+            {/* Controls */}
+            <div className="flex items-center gap-1.5">
+              {!isRunning ? (
+                <button
+                  onClick={startTimer}
+                  disabled={disabled}
+                  className={`inline-flex items-center justify-center gap-1.5 h-9 w-[5.75rem] px-3 rounded-full text-sm font-semibold transition-all active:scale-[0.97] ${
+                    disabled
+                      ? 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed'
+                      : theme.button
+                  }`}
+                >
+                  <Play size={14} fill="currentColor" />
+                  Start
+                </button>
+              ) : (
+                <button
+                  onClick={pauseTimer}
+                  className="inline-flex items-center justify-center gap-1.5 h-9 w-[5.75rem] px-3 rounded-full text-sm font-semibold bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-white transition-all active:scale-[0.97]"
+                >
+                  <Pause size={14} fill="currentColor" />
+                  Pause
+                </button>
+              )}
+
+              <button
+                onClick={resetTimer}
+                className="h-9 w-9 inline-flex items-center justify-center rounded-full bg-slate-100/90 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+                aria-label="Reset"
+              >
+                <RotateCcw size={14} />
+              </button>
+
+              <button
+                onClick={skipPhase}
+                className="h-9 w-9 inline-flex items-center justify-center rounded-full bg-slate-100/90 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+                aria-label="Skip phase"
+              >
+                <SkipForward size={14} />
+              </button>
+            </div>
           </div>
         </div>
-      )}
+
+        {/* Bottom progress hairline — only draws once the session has progressed */}
+        <div className="relative h-0.5 w-full">
+          <motion.div
+            className={`h-full ${theme.progress}`}
+            initial={false}
+            animate={{ width: `${progress}%`, opacity: progress > 0 ? 1 : 0 }}
+            transition={{ duration: 0.35, ease: 'easeOut' }}
+          />
+        </div>
+
+        {/* Inline Settings */}
+        <AnimatePresence>
+          {showSettings && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="relative overflow-hidden border-t border-slate-200/80 dark:border-slate-700/80"
+            >
+              <div className="p-3.5 space-y-3 bg-slate-50/70 dark:bg-slate-950/40">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Durations
+                  </h4>
+                </div>
+                
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { key: 'work', label: 'Focus', max: 60 },
+                    { key: 'shortBreak', label: 'Short', max: 30 },
+                    { key: 'longBreak', label: 'Long', max: 60 },
+                  ].map(({ key, label, max }) => (
+                    <label key={key} className="block">
+                      <span className="block text-[10px] font-medium text-slate-500 dark:text-slate-400 mb-1">
+                        {label}
+                      </span>
+                      <div className="relative">
+                        <input
+                          type="number"
+                          min="1"
+                          max={max}
+                          value={Math.floor(settings[key] / 60)}
+                          onChange={(e) => updateSetting(key, parseInt(e.target.value) || 1)}
+                          className="w-full h-9 px-2.5 pr-8 text-sm tabular-nums border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-400/40 dark:focus:ring-slate-500/40 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                        />
+                        <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400">
+                          min
+                        </span>
+                      </div>
+                    </label>
+                  ))}
+                </div>
+                
+                <div className="flex gap-2 pt-0.5">
+                  <button
+                    onClick={() => {
+                      setSettings(customTimes);
+                      setShowSettings(false);
+                    }}
+                    className="flex-1 h-8 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 rounded-full transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={handleSaveSettings}
+                    className="flex-1 h-8 text-xs font-semibold bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-full hover:bg-slate-800 dark:hover:bg-white transition-colors"
+                  >
+                    Save
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
     </motion.div>
   );
 }
-
