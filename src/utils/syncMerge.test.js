@@ -142,5 +142,61 @@ function sameIds(list, expected) {
   assert(sameIds(habitsMerged, ["h-keep"]), "habits refresh does not resurrect cloud deletes");
 }
 
+// --- Single-day refresh must not wipe sibling month days (month dots) ---
+{
+  const keepA = { id: "a1", title: "Day A task", done: false, priority: "high" };
+  const keepB = { id: "b1", title: "Day B task", done: true, priority: "low" };
+  const local = {
+    "2026-03-10": [keepA],
+    "2026-03-11": [keepB],
+  };
+  // Simulates refreshDayFromCloud for March 10 only.
+  const cloud = {
+    "2026-03-10": [{ id: "a1", title: "Day A task", done: false, priority: "high", updatedAt: { seconds: 1 } }],
+  };
+  const merged = mergeTasksMaps(local, cloud, {
+    authoritativeDateKeys: new Set(["2026-03-10"]),
+  });
+  assert(sameIds(merged["2026-03-10"], ["a1"]), "refreshed day keeps its cloud tasks");
+  assert(sameIds(merged["2026-03-11"], ["b1"]), "sibling day survives single-day refresh");
+  assert(merged["2026-03-10"][0] === keepA, "unchanged task keeps object identity");
+  assert(merged["2026-03-11"][0] === keepB, "sibling task object unchanged");
+  assert(merged === local, "returns same map when nothing meaningful changed");
+}
+
+// --- Single-day refresh still prunes deletes on that day ---
+{
+  const local = {
+    "2026-03-10": [
+      { id: "keep", title: "Keep" },
+      { id: "gone", title: "Deleted on other device" },
+    ],
+    "2026-03-11": [{ id: "other", title: "Other day" }],
+  };
+  const cloud = {
+    "2026-03-10": [{ id: "keep", title: "Keep", done: true }],
+  };
+  const merged = mergeTasksMaps(local, cloud, {
+    authoritativeDateKeys: new Set(["2026-03-10"]),
+  });
+  assert(sameIds(merged["2026-03-10"], ["keep"]), "day refresh prunes local-only deletes");
+  assert(merged["2026-03-10"][0].done === true, "day refresh applies cloud field updates");
+  assert(sameIds(merged["2026-03-11"], ["other"]), "other days untouched");
+}
+
+// --- Regression: month-wide authority with one day payload MUST wipe siblings ---
+// (documents why refreshDayFromCloud must use authoritativeDateKeys, not month keys)
+{
+  const local = {
+    "2026-03-10": [{ id: "a1", title: "A" }],
+    "2026-03-11": [{ id: "b1", title: "B" }],
+  };
+  const cloud = { "2026-03-10": [{ id: "a1", title: "A" }] };
+  const wrong = mergeTasksMaps(local, cloud, {
+    authoritativeMonthKeys: new Set(["2026-03"]),
+  });
+  assert(!wrong["2026-03-11"], "month authority + one-day payload clears siblings (the bug)");
+}
+
 console.log(`syncMerge tests: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

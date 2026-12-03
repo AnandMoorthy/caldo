@@ -631,10 +631,12 @@ export default function App() {
           createdAt: note.updatedAt || new Date().toISOString(),
         });
       }
-      // Cloud is source of truth for this day so deletes propagate across devices.
+      // Cloud is source of truth for THIS day only. Do not mark the whole month
+      // authoritative — that would clear sibling days that were not in this fetch
+      // (month dots disappear; switching days makes tasks vanish and remount).
       setTasksMap((prev) =>
         mergeTasksMaps(prev, { [dateKey]: cloudList }, {
-          authoritativeMonthKeys: new Set([monthKeyFromDateKey(dateKey)]),
+          authoritativeDateKeys: new Set([dateKey]),
           pendingLocalIds: pendingLocalTaskIdsRef.current,
         })
       );
