@@ -615,7 +615,7 @@ export default function SnippetsDrawer({ open, onClose, repo, user, snippetId = 
             {/* Share panel moved to the toolbar popover above */}
           </div>
 
-          <div className="p-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2 drawer-safe-footer">
+          <div className="shrink-0 p-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2 drawer-safe-footer bg-white dark:bg-slate-900">
             <button type="button" onClick={handleClose} className="px-3 py-1.5 text-sm rounded bg-slate-50 dark:bg-slate-800 dark:text-slate-200">
               Close
             </button>

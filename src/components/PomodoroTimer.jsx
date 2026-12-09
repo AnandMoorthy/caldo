@@ -1,17 +1,16 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Play, Pause, RotateCcw, Settings, X, Focus, Coffee, SkipForward } from "lucide-react";
+import {
+  DEFAULT_POMODORO_TIMES as DEFAULT_TIMES,
+  normalizePomodoroTimes,
+  resolvePhaseDuration,
+} from "../utils/pomodoroTimes.js";
 
 const POMODORO_PHASES = {
   WORK: 'work',
   SHORT_BREAK: 'shortBreak',
   LONG_BREAK: 'longBreak'
-};
-
-const DEFAULT_TIMES = {
-  work: 25 * 60, // 25 minutes
-  shortBreak: 5 * 60, // 5 minutes
-  longBreak: 15 * 60 // 15 minutes
 };
 
 const PHASE_THEME = {
@@ -71,7 +70,7 @@ export default function PomodoroTimer({
     if (saved) {
       try {
         const settings = JSON.parse(saved);
-        setCustomTimes(prev => ({ ...prev, ...settings.times }));
+        setCustomTimes(normalizePomodoroTimes(settings.times || {}));
       } catch (e) {
         console.warn('Failed to load Pomodoro settings');
       }
@@ -80,33 +79,43 @@ export default function PomodoroTimer({
 
   // Save settings to localStorage
   const saveSettings = useCallback((newTimes) => {
-    const settings = { times: newTimes };
-    localStorage.setItem('pomodoro_settings', JSON.stringify(settings));
-    setCustomTimes(newTimes);
+    const normalized = normalizePomodoroTimes(newTimes);
+    localStorage.setItem('pomodoro_settings', JSON.stringify({ times: normalized }));
+    setCustomTimes(normalized);
   }, []);
 
-  // Timer logic
+  const handlePhaseCompleteRef = useRef(null);
+  const phaseCompleteLockRef = useRef(false);
+
+  // Timer logic — never call phase completion inside a setState updater.
+  // Returning 0 from the updater after setTimeLeft(break) was racing and left Break at 0:00.
   useEffect(() => {
-    if (isRunning && timeLeft > 0) {
-      intervalRef.current = setInterval(() => {
-        setTimeLeft(prev => {
-          if (prev <= 1) {
-            handlePhaseComplete();
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    } else {
+    if (!isRunning) {
+      phaseCompleteLockRef.current = false;
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
         intervalRef.current = null;
       }
+      return undefined;
     }
+
+    if (timeLeft <= 0) {
+      if (!phaseCompleteLockRef.current) {
+        phaseCompleteLockRef.current = true;
+        handlePhaseCompleteRef.current?.();
+      }
+      return undefined;
+    }
+
+    phaseCompleteLockRef.current = false;
+    intervalRef.current = setInterval(() => {
+      setTimeLeft((prev) => Math.max(0, prev - 1));
+    }, 1000);
 
     return () => {
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
+        intervalRef.current = null;
       }
     };
   }, [isRunning, timeLeft]);
@@ -150,6 +159,12 @@ export default function PomodoroTimer({
     playNotificationSound();
   }, [playNotificationSound]);
 
+  const beginPhase = useCallback((nextPhase, seconds) => {
+    const duration = resolvePhaseDuration(nextPhase, { [nextPhase]: seconds }, customTimes);
+    setPhase(nextPhase);
+    setTimeLeft(duration);
+  }, [customTimes]);
+
   const handlePhaseComplete = useCallback(() => {
     setIsRunning(false);
     
@@ -159,12 +174,10 @@ export default function PomodoroTimer({
       
       // Check if it's time for a long break (every 4 sessions)
       if (newSessions % 4 === 0) {
-        setPhase(POMODORO_PHASES.LONG_BREAK);
-        setTimeLeft(customTimes.longBreak);
+        beginPhase(POMODORO_PHASES.LONG_BREAK, customTimes.longBreak);
         showNotification('Long Break Time!', 'Take a 15-minute break. You\'ve completed 4 Pomodoros!');
       } else {
-        setPhase(POMODORO_PHASES.SHORT_BREAK);
-        setTimeLeft(customTimes.shortBreak);
+        beginPhase(POMODORO_PHASES.SHORT_BREAK, customTimes.shortBreak);
         showNotification('Break Time!', 'Take a 5-minute break.');
       }
       
@@ -174,11 +187,12 @@ export default function PomodoroTimer({
       }
     } else {
       // Break is over, start work phase
-      setPhase(POMODORO_PHASES.WORK);
-      setTimeLeft(customTimes.work);
+      beginPhase(POMODORO_PHASES.WORK, customTimes.work);
       showNotification('Work Time!', 'Break is over. Time to focus!');
     }
-  }, [phase, sessionsCompleted, customTimes, currentTask, onTaskComplete, showNotification]);
+  }, [phase, sessionsCompleted, customTimes, currentTask, onTaskComplete, showNotification, beginPhase]);
+
+  handlePhaseCompleteRef.current = handlePhaseComplete;
 
   const startTimer = () => {
     setIsRunning(true);
@@ -190,18 +204,16 @@ export default function PomodoroTimer({
 
   const resetTimer = () => {
     setIsRunning(false);
-    setTimeLeft(customTimes[phase]);
+    setTimeLeft(resolvePhaseDuration(phase, customTimes));
   };
 
   const skipPhase = () => {
     // Advance phase without counting a completed focus session or marking the task done
     setIsRunning(false);
     if (phase === POMODORO_PHASES.WORK) {
-      setPhase(POMODORO_PHASES.SHORT_BREAK);
-      setTimeLeft(customTimes.shortBreak);
+      beginPhase(POMODORO_PHASES.SHORT_BREAK, customTimes.shortBreak);
     } else {
-      setPhase(POMODORO_PHASES.WORK);
-      setTimeLeft(customTimes.work);
+      beginPhase(POMODORO_PHASES.WORK, customTimes.work);
     }
   };
 
@@ -385,10 +397,12 @@ function PomodoroSettings({ customTimes, onSave, onClose }) {
     onClose();
   };
 
-  const updateTime = (phase, minutes) => {
-    setTimes(prev => ({
+  const updateTime = (phaseKey, minutes) => {
+    const parsedMinutes = Number(minutes);
+    const safeMinutes = Number.isFinite(parsedMinutes) && parsedMinutes >= 1 ? parsedMinutes : 1;
+    setTimes((prev) => ({
       ...prev,
-      [phase]: Math.max(1, minutes) * 60
+      [phaseKey]: safeMinutes * 60,
     }));
   };
 
