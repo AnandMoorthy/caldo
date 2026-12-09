@@ -3,6 +3,11 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Play, Pause, RotateCcw, X, Settings, Coffee, Focus, SkipForward } from "lucide-react";
 import { parseISO, isAfter, startOfDay, isBefore, endOfDay } from "date-fns";
 import { recordPomodoroFocusSession } from "../utils/pomodoroStats.js";
+import {
+  DEFAULT_POMODORO_TIMES as DEFAULT_TIMES,
+  normalizePomodoroTimes,
+  resolvePhaseDuration,
+} from "../utils/pomodoroTimes.js";
 
 const SNOOZE_SECONDS = 5 * 60;
 const GENTLE_CUE_SECONDS = 15;
@@ -11,12 +16,6 @@ const POMODORO_PHASES = {
   WORK: 'work',
   SHORT_BREAK: 'shortBreak',
   LONG_BREAK: 'longBreak'
-};
-
-const DEFAULT_TIMES = {
-  work: 25 * 60,
-  shortBreak: 5 * 60,
-  longBreak: 15 * 60
 };
 
 const PHASE_THEME = {
@@ -99,7 +98,7 @@ export default function FloatingPomodoro({
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        const times = { ...DEFAULT_TIMES, ...(parsed.times || {}) };
+        const times = normalizePomodoroTimes(parsed.times || {});
         setCustomTimes(times);
         setSettings(times);
         setTimeLeft(times.work);
@@ -207,22 +206,25 @@ export default function FloatingPomodoro({
 
   // Save settings to localStorage
   const saveSettings = (newTimes) => {
-    const settings = { times: newTimes };
-    localStorage.setItem('pomodoro_settings', JSON.stringify(settings));
-    setCustomTimes(newTimes);
-    setSettings(newTimes);
+    const normalized = normalizePomodoroTimes(newTimes);
+    const payload = { times: normalized };
+    localStorage.setItem('pomodoro_settings', JSON.stringify(payload));
+    setCustomTimes(normalized);
+    setSettings(normalized);
     // Update current timer if it's not running
     if (!isRunning) {
-      setTimeLeft(newTimes[phase]);
-      setPhaseDuration(newTimes[phase]);
+      setTimeLeft(normalized[phase]);
+      setPhaseDuration(normalized[phase]);
       gentleCuePlayedRef.current = false;
     }
   };
 
-  const updateSetting = (phase, minutes) => {
+  const updateSetting = (phaseKey, minutes) => {
+    const parsedMinutes = Number(minutes);
+    const safeMinutes = Number.isFinite(parsedMinutes) && parsedMinutes >= 1 ? parsedMinutes : 1;
     const newSettings = {
       ...settings,
-      [phase]: Math.max(1, minutes) * 60
+      [phaseKey]: safeMinutes * 60
     };
     setSettings(newSettings);
   };
@@ -232,28 +234,39 @@ export default function FloatingPomodoro({
     setShowSettings(false);
   };
 
-  // Timer logic
+  // Keep the latest completion handler without re-creating the interval.
+  const handlePhaseCompleteRef = useRef(null);
+  const phaseCompleteLockRef = useRef(false);
+
+  // Timer logic — never call phase completion inside a setState updater.
+  // Returning 0 from the updater after setTimeLeft(break) was racing and left Break at 0:00.
   useEffect(() => {
-    if (isRunning && timeLeft > 0) {
-      intervalRef.current = setInterval(() => {
-        setTimeLeft(prev => {
-          if (prev <= 1) {
-            handlePhaseComplete();
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    } else {
+    if (!isRunning) {
+      phaseCompleteLockRef.current = false;
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
         intervalRef.current = null;
       }
+      return undefined;
     }
+
+    if (timeLeft <= 0) {
+      if (!phaseCompleteLockRef.current) {
+        phaseCompleteLockRef.current = true;
+        handlePhaseCompleteRef.current?.();
+      }
+      return undefined;
+    }
+
+    phaseCompleteLockRef.current = false;
+    intervalRef.current = setInterval(() => {
+      setTimeLeft((prev) => Math.max(0, prev - 1));
+    }, 1000);
 
     return () => {
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
+        intervalRef.current = null;
       }
     };
   }, [isRunning, timeLeft]);
@@ -349,9 +362,10 @@ export default function FloatingPomodoro({
   };
 
   const beginPhase = (nextPhase, seconds) => {
+    const duration = resolvePhaseDuration(nextPhase, { [nextPhase]: seconds }, customTimes);
     setPhase(nextPhase);
-    setTimeLeft(seconds);
-    setPhaseDuration(seconds);
+    setTimeLeft(duration);
+    setPhaseDuration(duration);
     gentleCuePlayedRef.current = false;
   };
 
@@ -385,6 +399,8 @@ export default function FloatingPomodoro({
     }
   };
 
+  handlePhaseCompleteRef.current = handlePhaseComplete;
+
   const startTimer = () => {
     if (isPomodoroDisabled()) return;
     setIsRunning(true);
@@ -396,8 +412,9 @@ export default function FloatingPomodoro({
 
   const resetTimer = () => {
     setIsRunning(false);
-    setTimeLeft(customTimes[phase]);
-    setPhaseDuration(customTimes[phase]);
+    const duration = resolvePhaseDuration(phase, customTimes);
+    setTimeLeft(duration);
+    setPhaseDuration(duration);
     gentleCuePlayedRef.current = false;
   };
 

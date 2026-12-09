@@ -2684,7 +2684,7 @@ export default function App() {
     <div className="relative h-dvh overflow-hidden flex flex-row bg-transparent dark:bg-transparent font-sans text-slate-800 dark:text-slate-200">
       <HomeMeshBackground />
       <Sidebar activeTab={activeTab} onChangeTab={setActiveTab} collapsed={sidebarCollapsed} onToggleCollapse={() => setSidebarCollapsed((v) => !v)} />
-      <div className={`relative z-10 flex-1 min-w-0 min-h-0 flex flex-col safe-pt ${activeTab === 'home' || activeTab === 'overview' ? 'px-0' : 'px-4 sm:px-6 md:px-10'} ${needsIslandPad ? 'sm:pb-[var(--island-pb)]' : ''}`}>
+      <div className={`relative ${(snippetsDrawerOpen || showNotes || journalDrawerOpen || showAdd || showEdit || showMissed) ? 'z-[60]' : 'z-10'} flex-1 min-w-0 min-h-0 flex flex-col safe-pt ${activeTab === 'home' || activeTab === 'overview' ? 'px-0' : 'px-4 sm:px-6 md:px-10'} ${needsIslandPad ? 'sm:pb-[var(--island-pb)]' : ''}`}>
       <div className={`${activeTab === 'home' || activeTab === 'overview' ? 'max-w-none' : 'max-w-7xl'} mx-auto w-full flex-1 flex flex-col min-h-0 ${activeTab === 'home' || activeTab === 'overview' ? 'gap-0' : 'gap-4 sm:gap-6'}`}>
         <div className={`flex-shrink-0 w-full sticky top-0 z-40 bg-transparent ${activeTab === 'home' || activeTab === 'overview' ? 'px-3 sm:px-5 md:px-8' : ''}`}>
           <Header
@@ -3308,7 +3308,9 @@ export default function App() {
         </div>
       )}
       
-      {/* Mobile Bottom Navigation — zinc/white stay palette-neutral (slate is remapped per theme and can go violet). */}
+      {/* Mobile Bottom Navigation — hide while full-screen drawers are open so save footers stay reachable.
+          Drawers live inside a z-10 stacking context, so the z-50 nav would otherwise cover them. */}
+      {(snippetsDrawerOpen || showNotes || journalDrawerOpen || showAdd || showEdit || showMissed) ? null : (
       <nav
         className="fixed bottom-0 left-0 right-0 z-50 sm:hidden border-t border-zinc-200 dark:border-zinc-800 safe-pb shadow-[0_-4px_20px_rgba(0,0,0,0.06)] dark:shadow-[0_-4px_20px_rgba(0,0,0,0.35)]"
         style={{ backgroundColor: 'var(--chrome-bg, #ffffff)' }}
@@ -3352,6 +3354,7 @@ export default function App() {
           </div>
         </div>
       </nav>
+      )}
     </div>
     )
   );
