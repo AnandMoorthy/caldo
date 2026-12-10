@@ -3,6 +3,31 @@ import { createSnippetRepository } from "../services/repositories/snippetReposit
 import { auth } from "../firebase";
 import RichTextEditor from "./RichTextEditor";
 import FocusedContentView from "./FocusedContentView.jsx";
+import { loadSnippetsCache, saveSnippetsCache } from "../utils/storage";
+
+function upsertLocalSnippet(id, partial) {
+  const list = loadSnippetsCache();
+  const idx = list.findIndex((item) => item?.id === id);
+  const now = new Date().toISOString();
+  if (idx >= 0) {
+    list[idx] = { ...list[idx], ...partial, id, updatedAt: now };
+  } else {
+    list.unshift({
+      id,
+      title: partial.title || "Untitled note",
+      content: partial.content || "",
+      pinned: false,
+      archived: false,
+      createdAt: now,
+      updatedAt: now,
+      ...partial,
+    });
+  }
+  saveSnippetsCache(list);
+  try {
+    window.dispatchEvent(new CustomEvent("snippets:updated", { detail: { items: list } }));
+  } catch {}
+}
 
 export default function FocusedSnippetView({ id }) {
   const [loading, setLoading] = React.useState(true);
@@ -31,20 +56,30 @@ export default function FocusedSnippetView({ id }) {
       if (!authReady) return;
       try {
         setLoading(true);
-        if (!user) {
-          setError("Sign in required");
+        const local = loadSnippetsCache().find((item) => item?.id === String(id)) || null;
+        if (user) {
+          if (!repoRef.current) repoRef.current = createSnippetRepository(user.uid);
+          const sn = await repoRef.current.getSnippet(String(id));
+          if (!mounted) return;
+          const record = sn || local;
+          if (!record) {
+            setError("Not found");
+            return;
+          }
+          setError(null);
+          setTitle(record.title || "Untitled note");
+          setContent(String(record.content || ""));
+          setHasUserModified(false);
           return;
         }
-        if (!repoRef.current) repoRef.current = createSnippetRepository(user.uid);
-        const sn = await repoRef.current.getSnippet(String(id));
         if (!mounted) return;
-        if (!sn) {
+        if (!local) {
           setError("Not found");
           return;
         }
         setError(null);
-        setTitle(sn.title || "Untitled note");
-        setContent(String(sn.content || ""));
+        setTitle(local.title || "Untitled note");
+        setContent(String(local.content || ""));
         setHasUserModified(false);
       } catch (e) {
         if (!mounted) return;
@@ -58,15 +93,19 @@ export default function FocusedSnippetView({ id }) {
 
   // Debounced autosave when user modifies title/content
   React.useEffect(() => {
-    if (!repoRef.current) return;
     if (!hasUserModified) return;
-    if (!user) return;
     if (!id) return;
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     saveTimerRef.current = setTimeout(async () => {
       try {
         setSaving(true);
-        await repoRef.current.updateSnippet(String(id), { title: (title || 'Untitled note').trim(), content: String(content || '') });
+        const payload = { title: (title || "Untitled note").trim(), content: String(content || "") };
+        upsertLocalSnippet(String(id), payload);
+        if (user && repoRef.current) {
+          try {
+            await repoRef.current.updateSnippet(String(id), payload);
+          } catch {}
+        }
         setHasUserModified(false);
       } catch (e) {
         // ignore
@@ -75,7 +114,7 @@ export default function FocusedSnippetView({ id }) {
       }
     }, 1200);
     return () => { if (saveTimerRef.current) clearTimeout(saveTimerRef.current); };
-  }, [title, content]);
+  }, [title, content, user, id, hasUserModified]);
 
   if (!authReady || loading) {
     return (

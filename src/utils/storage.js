@@ -9,6 +9,55 @@ export const NOTES_LAYOUT_KEY = "caldo_v2_notes_layout"; // 'grid' | 'list'
 export const SNIPPETS_CACHE_KEY = "caldo_v2_snippets_cache";
 export const NOTES_FEED_CACHE_KEY = "caldo_v2_notes_feed_cache"; // merged notes+snippets feed
 export const HABBITS_KEY = "caldo_v2_habbits";
+export const JOURNALS_KEY = "caldo_v2_journals";
+export const MOMENTS_KEY = "caldo_v2_moments";
+export const MOMENT_CATEGORIES_KEY = "caldo_v2_moment_categories";
+
+/** Normalize Firestore Timestamp / Date / ISO into an ISO string for localStorage. */
+export function toStorageTimestamp(value) {
+  if (value == null || value === "") return null;
+  try {
+    if (typeof value?.toDate === "function") {
+      const d = value.toDate();
+      return Number.isFinite(d?.getTime?.()) ? d.toISOString() : null;
+    }
+    if (typeof value?.seconds === "number") {
+      return new Date(value.seconds * 1000).toISOString();
+    }
+    if (value instanceof Date) {
+      return Number.isFinite(value.getTime()) ? value.toISOString() : null;
+    }
+    const d = new Date(value);
+    return Number.isFinite(d.getTime()) ? d.toISOString() : null;
+  } catch {
+    return null;
+  }
+}
+
+function serializeCollectionItem(item) {
+  if (!item || typeof item !== "object") return item;
+  const createdAt = toStorageTimestamp(item.createdAt) || item.createdAt || null;
+  const updatedAt = toStorageTimestamp(item.updatedAt) || toStorageTimestamp(item.createdAt) || new Date().toISOString();
+  return { ...item, createdAt, updatedAt };
+}
+
+function loadJsonArray(key) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveJsonArray(key, items) {
+  try {
+    const safe = (Array.isArray(items) ? items : []).map(serializeCollectionItem);
+    localStorage.setItem(key, JSON.stringify(safe));
+  } catch {}
+}
 
 export function loadTasks() {
   try {
@@ -159,20 +208,37 @@ export function saveNotesLayoutPreference(layout) {
 
 
 export function loadSnippetsCache() {
-  try {
-    const raw = localStorage.getItem(SNIPPETS_CACHE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+  return loadJsonArray(SNIPPETS_CACHE_KEY);
 }
 
 export function saveSnippetsCache(items) {
+  saveJsonArray(SNIPPETS_CACHE_KEY, items);
+}
+
+export function loadJournals() {
+  return loadJsonArray(JOURNALS_KEY);
+}
+
+export function saveJournals(items) {
+  saveJsonArray(JOURNALS_KEY, items);
+}
+
+export function loadMoments() {
+  return loadJsonArray(MOMENTS_KEY);
+}
+
+export function saveMoments(items) {
+  saveJsonArray(MOMENTS_KEY, items);
+}
+
+export function loadMomentCategories() {
+  return loadJsonArray(MOMENT_CATEGORIES_KEY);
+}
+
+export function saveMomentCategories(items) {
   try {
     const safe = Array.isArray(items) ? items : [];
-    localStorage.setItem(SNIPPETS_CACHE_KEY, JSON.stringify(safe));
+    localStorage.setItem(MOMENT_CATEGORIES_KEY, JSON.stringify(safe));
   } catch {}
 }
 

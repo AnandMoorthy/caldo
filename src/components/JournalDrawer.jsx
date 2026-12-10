@@ -12,14 +12,28 @@ const MOOD_OPTIONS = [
   { id: "frustrated", label: "Frustrated", emoji: "😤" },
 ];
 
+function findLocalJournal(journals, journalId, dateKey) {
+  const list = Array.isArray(journals) ? journals : [];
+  if (journalId && journalId !== "__new__") {
+    const byId = list.find((entry) => entry?.id === journalId);
+    if (byId) return byId;
+  }
+  if (dateKey) {
+    return list.find((entry) => entry?.dateKey === dateKey) || null;
+  }
+  return null;
+}
+
 export default function JournalDrawer({
   open,
   onClose,
   repo,
   user,
+  journals = [],
   journalId = null,
   initialDateKey = null,
-  onJournalsChanged,
+  onSaveJournal,
+  onDeleteJournal,
   onBindClose,
 }) {
   const [loading, setLoading] = useState(false);
@@ -37,8 +51,13 @@ export default function JournalDrawer({
   const [emptySaveOpen, setEmptySaveOpen] = useState(false);
   const closeImplRef = useRef(() => {});
 
+  const journalsRef = useRef(journals);
   useEffect(() => {
-    if (!open || !repo || !user) return;
+    journalsRef.current = journals;
+  }, [journals]);
+
+  useEffect(() => {
+    if (!open) return;
     setSelectedId(journalId || "__new__");
     let mounted = true;
 
@@ -46,6 +65,18 @@ export default function JournalDrawer({
       setLoading(true);
       try {
         if (!journalId || journalId === "__new__") {
+          const existing = findLocalJournal(journalsRef.current, null, initialDateKey || keyFor(new Date()));
+          if (existing) {
+            if (!mounted) return;
+            setSelectedId(existing.id || existing.dateKey);
+            setTitle(existing.title || "Journal Entry");
+            setContent(String(existing.content || ""));
+            setMood(existing.mood || "");
+            setEnergyLevel(Number(existing.energyLevel) || 3);
+            setDateKey(existing.dateKey || initialDateKey || keyFor(new Date()));
+            setHasChanges(false);
+            return;
+          }
           if (!mounted) return;
           setTitle("Journal Entry");
           setContent("");
@@ -56,7 +87,10 @@ export default function JournalDrawer({
           return;
         }
 
-        const record = await repo.getJournal(journalId);
+        let record = findLocalJournal(journalsRef.current, journalId, null);
+        if (!record && repo && user) {
+          record = await repo.getJournal(journalId);
+        }
         if (!mounted) return;
         setTitle(record?.title || "Journal Entry");
         setContent(String(record?.content || ""));
@@ -85,29 +119,36 @@ export default function JournalDrawer({
   }
 
   async function handleSave() {
-    if (!repo || !user) return;
     if (!String(content || "").trim()) {
       setEmptySaveOpen(true);
       return;
     }
 
     const normalizedDate = String(dateKey || keyFor(new Date()));
+    const sourceId = selectedId && selectedId !== "__new__" ? selectedId : null;
+    const now = new Date().toISOString();
     const payload = {
+      id: normalizedDate,
       title: (title || "Journal Entry").trim(),
       content: String(content || "").trim(),
       mood: mood || null,
       energyLevel: Number(energyLevel) || 3,
       dateKey: normalizedDate,
+      pinned: false,
+      updatedAt: now,
+      createdAt: findLocalJournal(journalsRef.current, sourceId, normalizedDate)?.createdAt || now,
     };
 
     setSaving(true);
     try {
-      const sourceId = selectedId && selectedId !== "__new__" ? selectedId : null;
-      const saved = await repo.upsertJournalByDate(normalizedDate, payload, sourceId);
-      setSelectedId(saved?.id || normalizedDate);
-      try {
-        onJournalsChanged && (await onJournalsChanged());
-      } catch {}
+      if (onSaveJournal) {
+        await onSaveJournal(payload, sourceId);
+      } else if (repo && user) {
+        await repo.upsertJournalByDate(normalizedDate, payload, sourceId);
+      } else {
+        throw new Error("No journal save handler");
+      }
+      setSelectedId(payload.id);
       setHasChanges(false);
       onClose && onClose();
     } catch (error) {
@@ -119,18 +160,19 @@ export default function JournalDrawer({
   }
 
   function requestDelete() {
-    if (!repo || !selectedId || selectedId === "__new__" || deleting || saving) return;
+    if (!selectedId || selectedId === "__new__" || deleting || saving) return;
     setDeleteConfirmOpen(true);
   }
 
   async function confirmDelete() {
-    if (!repo || !selectedId || selectedId === "__new__") return;
+    if (!selectedId || selectedId === "__new__") return;
     setDeleting(true);
     try {
-      await repo.deleteJournal(selectedId);
-      try {
-        onJournalsChanged && (await onJournalsChanged());
-      } catch {}
+      if (onDeleteJournal) {
+        await onDeleteJournal(selectedId);
+      } else if (repo && user) {
+        await repo.deleteJournal(selectedId);
+      }
       setHasChanges(false);
       setDeleteConfirmOpen(false);
       onClose && onClose();
@@ -299,7 +341,7 @@ export default function JournalDrawer({
               <button
                 type="button"
                 onClick={handleSave}
-                disabled={saving || loading || !user}
+                disabled={saving || loading}
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-500 disabled:opacity-60"
               >
                 {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
