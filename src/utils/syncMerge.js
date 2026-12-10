@@ -207,6 +207,65 @@ export function mergeTasksMaps(localMap, cloudMap, {
  * cloud membership wins so deletes propagate; history maps are still unioned
  * for habits that exist on both sides.
  */
+/** Milliseconds from Firestore Timestamp, Date, ISO string, or {seconds}. */
+export function itemUpdatedAtMs(item) {
+  const value = item?.updatedAt ?? item?.createdAt ?? null;
+  if (value == null || value === "") return 0;
+  try {
+    if (typeof value?.toDate === "function") {
+      const d = value.toDate();
+      return Number.isFinite(d?.getTime?.()) ? d.getTime() : 0;
+    }
+    if (typeof value?.seconds === "number") return value.seconds * 1000;
+    if (value instanceof Date) return Number.isFinite(value.getTime()) ? value.getTime() : 0;
+    const t = new Date(value).getTime();
+    return Number.isFinite(t) ? t : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Union-merge list collections (notes/journals/moments) by id.
+ * Newer updatedAt wins field-level; both sides keep unique ids.
+ */
+export function mergeItemsById(localItems, cloudItems, { preferNewer = true } = {}) {
+  const byId = new Map();
+  for (const item of Array.isArray(localItems) ? localItems : []) {
+    if (!item?.id) continue;
+    byId.set(item.id, item);
+  }
+  for (const item of Array.isArray(cloudItems) ? cloudItems : []) {
+    if (!item?.id) continue;
+    const existing = byId.get(item.id);
+    if (!existing) {
+      byId.set(item.id, item);
+      continue;
+    }
+    if (!preferNewer) {
+      byId.set(item.id, { ...existing, ...item });
+      continue;
+    }
+    const cloudNewer = itemUpdatedAtMs(item) >= itemUpdatedAtMs(existing);
+    byId.set(item.id, cloudNewer ? { ...existing, ...item } : { ...item, ...existing });
+  }
+  return Array.from(byId.values());
+}
+
+/** Local rows that are missing from cloud or newer than the cloud copy. */
+export function localItemsNeedingUpload(localItems, cloudItems) {
+  const cloudById = new Map();
+  for (const item of Array.isArray(cloudItems) ? cloudItems : []) {
+    if (item?.id) cloudById.set(item.id, item);
+  }
+  return (Array.isArray(localItems) ? localItems : []).filter((item) => {
+    if (!item?.id) return false;
+    const cloud = cloudById.get(item.id);
+    if (!cloud) return true;
+    return itemUpdatedAtMs(item) > itemUpdatedAtMs(cloud);
+  });
+}
+
 export function mergeHabbits(localItems, cloudItems, { cloudAuthoritative = false } = {}) {
   const localList = Array.isArray(localItems) ? localItems : [];
   const cloudList = Array.isArray(cloudItems) ? cloudItems : [];

@@ -57,29 +57,8 @@ export default function JournalPage({
 
   useEffect(() => {
     setItems(Array.isArray(journals) ? journals : []);
+    setLoading(false);
   }, [journals]);
-
-  useEffect(() => {
-    if (!repo || !user) return;
-    let mounted = true;
-    async function loadJournals() {
-      if (items.length === 0) setLoading(true);
-      try {
-        const fetched = await repo.listJournals({ limit: 300 });
-        if (!mounted) return;
-        setItems(fetched);
-        onJournalsChanged && onJournalsChanged(fetched);
-      } catch (error) {
-        console.error("Failed to load journals", error);
-      } finally {
-        if (mounted) setLoading(false);
-      }
-    }
-    loadJournals();
-    return () => {
-      mounted = false;
-    };
-  }, [repo, user]);
 
   return (
     <main className="grid grid-cols-1 gap-4 sm:gap-6">
@@ -95,7 +74,9 @@ export default function JournalPage({
                 disabled={!user}
                 className="inline-flex items-center justify-center gap-1 h-9 px-3 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-60 touch-manipulation"
                 title={
-                  reminder?.enabled
+                  !user
+                    ? "Sign in to sync journal reminders across devices"
+                    : reminder?.enabled
                     ? `Daily reminder at ${formatReminderTime(reminder.hour, reminder.minute)}`
                     : "Set journal reminder"
                 }
@@ -110,7 +91,6 @@ export default function JournalPage({
               <button
                 type="button"
                 onClick={() => onOpenJournalEditor && onOpenJournalEditor("__new__", keyFor(new Date()))}
-                disabled={!user}
                 className="shrink-0 inline-flex items-center justify-center gap-1 h-9 px-3 text-xs rounded-lg bg-indigo-600 text-white hover:bg-indigo-500 disabled:opacity-60 touch-manipulation"
               >
                 {loading && items.length === 0 ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
@@ -129,11 +109,7 @@ export default function JournalPage({
           onSave={onSaveReminder}
         />
 
-        {!user ? (
-          <div className="p-3 text-sm text-slate-500 dark:text-slate-400">
-            Sign in to create and view journals.
-          </div>
-        ) : loading && items.length === 0 ? (
+        {loading && items.length === 0 ? (
           <div className="p-3 flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
             <Loader2 size={16} className="animate-spin" />
             Loading journals...
@@ -141,6 +117,7 @@ export default function JournalPage({
         ) : items.length === 0 ? (
           <div className="p-3 text-sm text-slate-500 dark:text-slate-400">
             Your journal entries will appear here after you save one.
+            {!user ? " Entries stay on this device until you sign in." : ""}
           </div>
         ) : (
           <div className="space-y-3">

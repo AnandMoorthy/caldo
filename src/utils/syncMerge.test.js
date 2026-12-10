@@ -6,6 +6,9 @@ import {
   mergeDayTasksFromCloud,
   mergeTasksMaps,
   mergeHabbits,
+  mergeItemsById,
+  localItemsNeedingUpload,
+  itemUpdatedAtMs,
 } from "./syncMerge.js";
 
 let passed = 0;
@@ -196,6 +199,40 @@ function sameIds(list, expected) {
     authoritativeMonthKeys: new Set(["2026-03"]),
   });
   assert(!wrong["2026-03-11"], "month authority + one-day payload clears siblings (the bug)");
+}
+
+// --- Notes/journals/moments: union merge by id keeps local-only ---
+{
+  const local = [
+    { id: "local-1", title: "Offline note", updatedAt: "2026-03-10T12:00:00.000Z" },
+    { id: "shared", title: "Local older", updatedAt: "2026-03-01T00:00:00.000Z" },
+  ];
+  const cloud = [
+    { id: "shared", title: "Cloud newer", updatedAt: "2026-03-05T00:00:00.000Z" },
+    { id: "cloud-1", title: "Cloud only", updatedAt: "2026-03-06T00:00:00.000Z" },
+  ];
+  const merged = mergeItemsById(local, cloud);
+  assert(sameIds(merged, ["local-1", "shared", "cloud-1"]), "union keeps local-only and cloud-only");
+  assert(
+    merged.find((i) => i.id === "shared")?.title === "Cloud newer",
+    "newer updatedAt wins on conflict"
+  );
+}
+
+// --- Local newer than cloud is marked for upload ---
+{
+  const local = [
+    { id: "a", updatedAt: "2026-03-10T00:00:00.000Z" },
+    { id: "b", updatedAt: "2026-03-01T00:00:00.000Z" },
+    { id: "c", updatedAt: "2026-03-02T00:00:00.000Z" },
+  ];
+  const cloud = [
+    { id: "b", updatedAt: "2026-03-05T00:00:00.000Z" },
+    { id: "c", updatedAt: "2026-03-02T00:00:00.000Z" },
+  ];
+  const needing = localItemsNeedingUpload(local, cloud);
+  assert(sameIds(needing, ["a"]), "uploads local-only; skips equal or older");
+  assert(itemUpdatedAtMs({ updatedAt: { seconds: 1 } }) === 1000, "reads Firestore seconds");
 }
 
 console.log(`syncMerge tests: ${passed} passed, ${failed} failed`);

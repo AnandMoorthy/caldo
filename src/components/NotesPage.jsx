@@ -4,6 +4,7 @@ import {
   saveNotesFeedCache,
   loadNotesLayoutPreference,
   saveNotesLayoutPreference,
+  loadSnippetsCache,
 } from "../utils/storage";
 import Masonry from "react-masonry-css";
 import { StickyNote, Pin, PinOff, Plus, Loader2, SquareArrowOutUpRight, LayoutGrid, List, Search, X } from "lucide-react";
@@ -13,7 +14,10 @@ import PageSectionHeader from "./PageSectionHeader.jsx";
 
 function readCachedNotes() {
   try {
-    return sortNotes(normalizeCachedNotes(loadNotesFeedCache()));
+    const fromFeed = sortNotes(normalizeCachedNotes(loadNotesFeedCache()));
+    if (fromFeed.length) return fromFeed;
+    const fromSnippets = (loadSnippetsCache() || []).filter((item) => item && !item.archived);
+    return sortNotes(fromSnippets);
   } catch {
     return [];
   }
@@ -133,7 +137,7 @@ function NoteListRow({ note, onOpen, onTogglePin }) {
   );
 }
 
-export default function NotesPage({ user, snippetRepo, onOpenSnippetEditor }) {
+export default function NotesPage({ user, snippetRepo, onOpenSnippetEditor, onTogglePinLocal }) {
   const [items, setItems] = useState(readCachedNotes);
   const [loading, setLoading] = useState(false);
   const sentinelRef = useRef(null);
@@ -234,28 +238,25 @@ export default function NotesPage({ user, snippetRepo, onOpenSnippetEditor }) {
   }, [snippetRepo, user]);
 
   async function handleTogglePin(note) {
-    if (!snippetRepo || !user || !note) return;
+    if (!note) return;
     const newPinned = !note.pinned;
 
     itemsRef.current = sortItems(
       itemsRef.current.map((it) =>
-        it.id === note.id ? { ...it, pinned: newPinned, updatedAt: new Date() } : it
+        it.id === note.id ? { ...it, pinned: newPinned, updatedAt: new Date().toISOString() } : it
       )
     );
     try { saveNotesFeedCache(itemsRef.current); } catch {}
     setItems(applyFilter(itemsRef.current, filterModeRef.current));
+    try { onTogglePinLocal && onTogglePinLocal(note.id, newPinned); } catch {}
+
+    if (!snippetRepo || !user) return;
 
     try {
       await snippetRepo.updateSnippet(note.id, { pinned: newPinned });
     } catch (e) {
       console.error("Failed to update note pin status in Firestore:", e);
-      itemsRef.current = sortItems(
-        itemsRef.current.map((it) =>
-          it.id === note.id ? { ...it, pinned: !newPinned } : it
-        )
-      );
-      try { saveNotesFeedCache(itemsRef.current); } catch {}
-      setItems(applyFilter(itemsRef.current, filterModeRef.current));
+      // Keep local pin; cloud sync can retry on next sign-in/refresh.
     }
   }
 
@@ -316,7 +317,9 @@ export default function NotesPage({ user, snippetRepo, onOpenSnippetEditor }) {
     ? "No notes match your search."
     : filterMode === "pinned"
       ? "No pinned notes."
-      : "No notes yet.";
+      : user
+        ? "No notes yet."
+        : "No notes yet. Notes stay on this device until you sign in.";
 
   const switcherBtn = "px-3 py-1.5 text-xs inline-flex items-center justify-center";
   const switcherActive = "bg-slate-200 dark:bg-slate-800";
@@ -332,7 +335,6 @@ export default function NotesPage({ user, snippetRepo, onOpenSnippetEditor }) {
             <button
               type="button"
               onClick={() => onOpenSnippetEditor && onOpenSnippetEditor("__new__")}
-              disabled={!user}
               className="shrink-0 inline-flex items-center justify-center gap-1 h-9 px-3 text-xs rounded-lg bg-indigo-600 text-white hover:bg-indigo-500 disabled:opacity-60 touch-manipulation"
             >
               {loading && items.length === 0 ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}

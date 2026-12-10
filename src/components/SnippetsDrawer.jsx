@@ -2,8 +2,28 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Trash2, Copy, Pin, PinOff, Loader2, Share2 } from "lucide-react";
 import RichTextEditor from "./RichTextEditor";
+import { generateId } from "../utils/uid";
 
-export default function SnippetsDrawer({ open, onClose, repo, user, snippetId = null, onSnippetsChanged, type = 'snippet', dateLabel = '', onGoToDay, onNotesChanged }) {
+function findLocalSnippet(list, id) {
+  if (!id || id === "__new__") return null;
+  return (Array.isArray(list) ? list : []).find((item) => item?.id === id) || null;
+}
+
+export default function SnippetsDrawer({
+  open,
+  onClose,
+  repo,
+  user,
+  snippetId = null,
+  localSnippets = [],
+  onUpsertSnippet,
+  onDeleteSnippet,
+  onSnippetsChanged,
+  type = 'snippet',
+  dateLabel = '',
+  onGoToDay,
+  onNotesChanged,
+}) {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [title, setTitle] = useState("");
@@ -70,19 +90,23 @@ export default function SnippetsDrawer({ open, onClose, repo, user, snippetId = 
     console.log('SnippetsDrawer: Current props:', { open, snippetId, type, selectedId });
   }, [content, open, snippetId, type, selectedId]);
 
+  const localSnippetsRef = useRef(localSnippets);
+  useEffect(() => {
+    localSnippetsRef.current = localSnippets;
+  }, [localSnippets]);
+
   // Consolidated effect to handle both selectedId changes and content loading
   useEffect(() => {
     if (!open) return;
-    if (!repo || !user) return;
-    
+
     // Set selectedId immediately
     setSelectedId(snippetId);
-    
+
     // Reset auto-saved ID when opening a new snippet
     if (snippetId === '__new__' || !snippetId) {
       setAutoSavedId(null);
     }
-    
+
     let mounted = true;
     (async () => {
       setLoading(true);
@@ -93,59 +117,56 @@ export default function SnippetsDrawer({ open, onClose, repo, user, snippetId = 
           setTitle(defaultTitle);
           setContent('');
           setPinned(false);
+          setIsPublic(false);
+          setAllowWrite(false);
+          setPublicSlug(null);
+          setEditToken(null);
           setOriginalTitle(defaultTitle);
           setOriginalContent('');
           setHasUserModified(false);
           setIsInitialized(false);
           setUserHasInteracted(false);
-          // Set initialized after a short delay
+          setTimeout(() => {
+            if (mounted) setIsInitialized(true);
+          }, 100);
+        } else if (type === 'note') {
+          let note = null;
+          if (repo && user) {
+            try { note = await repo.getDayNote(snippetId); } catch {}
+          }
+          if (!mounted) return;
+          setTitle('Day Note');
+          setContent(note?.content || '');
+          setPinned(false);
+          setOriginalTitle('Day Note');
+          setOriginalContent(note?.content || '');
+          setHasUserModified(false);
+          setIsInitialized(false);
+          setUserHasInteracted(false);
           setTimeout(() => {
             if (mounted) setIsInitialized(true);
           }, 100);
         } else {
-          if (type === 'note') {
-            // Load day note
-            const note = await repo.getDayNote(snippetId);
-            if (!mounted) return;
-            console.log('Loading day note:', snippetId, note);
-            setTitle('Day Note');
-            setContent(note?.content || '');
-            setPinned(false); // Notes don't have pin functionality
-            setOriginalTitle('Day Note');
-            setOriginalContent(note?.content || '');
-            setHasUserModified(false);
-            setIsInitialized(false);
-            setUserHasInteracted(false);
-            // Set initialized after a short delay
-            setTimeout(() => {
-              if (mounted) setIsInitialized(true);
-            }, 100);
-          } else {
-            // Load single snippet by id via list then find; repo lacks get-by-id helper
-            const list = await repo.listSnippets({ includeArchived: false, limit: 500 });
-            const sn = (list || []).find(s => s.id === snippetId) || null;
-            if (!mounted) return;
-            console.log('Loading snippet:', snippetId, sn);
-            console.log('Snippet content:', sn?.content);
-            console.log('Setting title to:', sn?.title || '');
-            console.log('Setting content to:', sn?.content || '');
-            setTitle(sn?.title || '');
-            setContent(sn?.content || '');
-            setPinned(!!sn?.pinned);
-            setIsPublic(!!sn?.isPublic);
-            setAllowWrite(!!sn?.allowWrite);
-            setPublicSlug(sn?.publicSlug || null);
-            setEditToken(sn?.editToken || null);
-            setOriginalTitle(sn?.title || '');
-            setOriginalContent(sn?.content || '');
-            setHasUserModified(false);
-            setIsInitialized(false);
-            setUserHasInteracted(false);
-            // Set initialized after a short delay
-            setTimeout(() => {
-              if (mounted) setIsInitialized(true);
-            }, 100);
+          let sn = findLocalSnippet(localSnippetsRef.current, snippetId);
+          if (!sn && repo && user) {
+            try { sn = await repo.getSnippet(snippetId); } catch {}
           }
+          if (!mounted) return;
+          setTitle(sn?.title || '');
+          setContent(sn?.content || '');
+          setPinned(!!sn?.pinned);
+          setIsPublic(!!sn?.isPublic);
+          setAllowWrite(!!sn?.allowWrite);
+          setPublicSlug(sn?.publicSlug || null);
+          setEditToken(sn?.editToken || null);
+          setOriginalTitle(sn?.title || '');
+          setOriginalContent(sn?.content || '');
+          setHasUserModified(false);
+          setIsInitialized(false);
+          setUserHasInteracted(false);
+          setTimeout(() => {
+            if (mounted) setIsInitialized(true);
+          }, 100);
         }
       } catch (e) {
         console.error('Failed to load content', e);
@@ -156,85 +177,105 @@ export default function SnippetsDrawer({ open, onClose, repo, user, snippetId = 
     return () => { mounted = false; };
   }, [open, repo, user, snippetId, type]);
 
+  function buildSnippetPayload(id) {
+    const now = new Date().toISOString();
+    const existing = findLocalSnippet(localSnippetsRef.current, id) || findLocalSnippet(localSnippetsRef.current, autoSavedId);
+    return {
+      id,
+      title: (title || 'Untitled note').trim(),
+      content: String(content || ''),
+      tags: Array.isArray(existing?.tags) ? existing.tags : [],
+      language: existing?.language || null,
+      pinned: !!pinned,
+      archived: false,
+      copyCount: Number(existing?.copyCount) || 0,
+      lastCopiedAt: existing?.lastCopiedAt || null,
+      isPublic: !!isPublic,
+      publicSlug: publicSlug || null,
+      allowWrite: !!allowWrite,
+      editToken: editToken || null,
+      createdAt: existing?.createdAt || now,
+      updatedAt: now,
+    };
+  }
+
+  async function persistSnippetLocalAndCloud(id) {
+    const payload = buildSnippetPayload(id);
+    try { onUpsertSnippet && onUpsertSnippet(payload); } catch {}
+    try { onSnippetsChanged && onSnippetsChanged(payload); } catch {}
+
+    if (!repo || !user) return payload;
+
+    try {
+      if (typeof repo.upsertSnippet === 'function') {
+        await repo.upsertSnippet(payload);
+      } else {
+        await repo.updateSnippet(payload.id, {
+          title: payload.title,
+          content: payload.content,
+          pinned: payload.pinned,
+        });
+      }
+    } catch (err) {
+      console.error('Failed to sync note to cloud', err);
+    }
+    return payload;
+  }
+
   // Auto-save content: debounce when user has modified content
   useEffect(() => {
     if (!open) return;
-    if (!hasUserModified) return; // Only auto-save if user has actually modified content
-    
-    
+    if (!hasUserModified) return;
+    if (type === 'note' && (!repo || !user)) return;
+
     const handle = setTimeout(() => {
       try {
-        if (!repo || !user) return;
-        
         if (type === 'note') {
-          // Auto-save day note
+          if (!repo || !user || !selectedId) return;
           repo.saveDayNote(selectedId, String(content || ''))
             .then(() => {
-              // Reset modification flag after successful save
               setHasUserModified(false);
               setOriginalTitle(title);
               setOriginalContent(content);
-              // Update notes cache
               try { onNotesChanged && onNotesChanged(selectedId, String(content || '')); } catch {}
             })
             .catch((err) => {
               console.error('Failed to auto-save day note to cloud', err);
             });
+          return;
+        }
+
+        const existingId = (!selectedId || selectedId === '__new__')
+          ? (autoSavedId || null)
+          : selectedId;
+
+        if (!existingId) {
+          const newId = generateId();
+          setAutoSavedId(newId);
+          setSelectedId(newId);
+          persistSnippetLocalAndCloud(newId)
+            .then(() => {
+              setHasUserModified(false);
+              setOriginalTitle(title);
+              setOriginalContent(content);
+            })
+            .catch((err) => console.error('Failed to auto-save note', err));
         } else {
-          // Handle snippet auto-save
-          if (!selectedId || selectedId === '__new__') {
-            // Only create if we haven't already auto-saved this content
-            if (!autoSavedId) {
-              // Create snippet in background (non-blocking)
-              repo.createSnippet({ title: (title || 'Untitled note').trim(), content: String(content || '') })
-                .then((created) => {
-                  setAutoSavedId(created.id); // Track the created snippet ID
-                  try { onSnippetsChanged && onSnippetsChanged(); } catch {}
-                  // Reset modification flag after successful save
-                  setHasUserModified(false);
-                  setOriginalTitle(title);
-                  setOriginalContent(content);
-                })
-                .catch((err) => {
-                  console.error('Failed to auto-save snippet to cloud', err);
-                });
-            } else {
-              // Update the existing auto-saved snippet in background (non-blocking)
-              repo.updateSnippet(autoSavedId, { title: (title || 'Untitled note').trim(), content: String(content || '') })
-                .then(() => {
-                  try { onSnippetsChanged && onSnippetsChanged(); } catch {}
-                  // Reset modification flag after successful save
-                  setHasUserModified(false);
-                  setOriginalTitle(title);
-                  setOriginalContent(content);
-                })
-                .catch((err) => {
-                  console.error('Failed to update snippet in cloud', err);
-                });
-            }
-          } else {
-            // Update snippet in background (non-blocking)
-            repo.updateSnippet(selectedId, { title: (title || 'Untitled note').trim(), content: String(content || '') })
-              .then(() => {
-                try { onSnippetsChanged && onSnippetsChanged(); } catch {}
-                // Reset modification flag after successful save
-                setHasUserModified(false);
-                setOriginalTitle(title);
-                setOriginalContent(content);
-                console.log('✅ Snippet auto-save completed');
-              })
-              .catch((err) => {
-                console.error('Failed to update snippet in cloud', err);
-              });
-          }
+          persistSnippetLocalAndCloud(existingId)
+            .then(() => {
+              setHasUserModified(false);
+              setOriginalTitle(title);
+              setOriginalContent(content);
+            })
+            .catch((err) => console.error('Failed to auto-save note', err));
         }
       } catch (e) {
         console.error('❌ Snippet auto-save failed:', e);
       }
     }, 5000);
-    
+
     return () => clearTimeout(handle);
-  }, [title, content, open, hasUserModified, repo, user, selectedId, onSnippetsChanged, autoSavedId]);
+  }, [title, content, open, hasUserModified, repo, user, selectedId, onSnippetsChanged, onUpsertSnippet, autoSavedId, pinned, type]);
 
   // Track title changes - only after user has actually interacted
   useEffect(() => {
@@ -267,58 +308,39 @@ export default function SnippetsDrawer({ open, onClose, repo, user, snippetId = 
   }
 
   async function onSave() {
-    if (!repo || !user) return;
-    
-    // Don't save if already saving
     if (saving) return;
-    
+    if (type === 'note' && (!repo || !user)) return;
+
     setSaving(true);
     try {
       if (type === 'note') {
-        // Save day note
         await repo.saveDayNote(selectedId, String(content || ''));
-        console.log('✅ Day note saved for:', selectedId);
-        // Update notes cache
         try { onNotesChanged && onNotesChanged(selectedId, String(content || '')); } catch {}
       } else {
-        // Handle snippet saving
-        if (!selectedId || selectedId === '__new__') {
-          // If auto-save already created a snippet, update it instead of creating a new one
-          if (autoSavedId) {
-            await repo.updateSnippet(autoSavedId, { title: (title || 'Untitled note').trim(), content: String(content || '') });
-            console.log('✅ Manual save updated auto-saved snippet with ID:', autoSavedId);
-          } else {
-            // Create snippet only if auto-save hasn't created one yet
-            const created = await repo.createSnippet({ title: (title || 'Untitled note').trim(), content: String(content || '') });
-            setAutoSavedId(created.id);
-            console.log('✅ Manual save created new snippet with ID:', created.id);
-          }
-          try { onSnippetsChanged && onSnippetsChanged(); } catch {}
+        const existingId = (!selectedId || selectedId === '__new__')
+          ? (autoSavedId || null)
+          : selectedId;
+        if (!existingId) {
+          const newId = generateId();
+          setAutoSavedId(newId);
+          setSelectedId(newId);
+          await persistSnippetLocalAndCloud(newId);
         } else {
-          // Update snippet in background (non-blocking)
-          repo.updateSnippet(selectedId, { title: (title || 'Untitled note').trim(), content: String(content || '') })
-            .then(() => {
-              try { onSnippetsChanged && onSnippetsChanged(); } catch {}
-            })
-            .catch((err) => {
-              console.error('Failed to update snippet in cloud', err);
-            });
+          await persistSnippetLocalAndCloud(existingId);
         }
       }
-      
-      // Reset modification flag after successful save
+
       setHasUserModified(false);
       setOriginalTitle(title);
       setOriginalContent(content);
-      
-      // Clear fields and close sidebar immediately after showing saved message
+
       setTimeout(() => {
         setTitle('');
         setContent('');
         setSelectedId(null);
-        setAutoSavedId(null); // Reset auto-saved ID when closing
+        setAutoSavedId(null);
         onClose && onClose();
-      }, 950); // Close immediately after "Saved" message disappears
+      }, 950);
     } catch (e) {
       console.error('Save snippet failed', e);
     } finally {
@@ -327,23 +349,30 @@ export default function SnippetsDrawer({ open, onClose, repo, user, snippetId = 
   }
 
   async function onDelete() {
-    if (!repo || !user) return;
-    if (!selectedId || selectedId === '__new__') { onClose && onClose(); return; }
-    const ok = confirm(type === 'note' ? 'Delete this day note?' : 'Delete this note?');
+    if (type === 'note') {
+      if (!repo || !user) return;
+      if (!selectedId || selectedId === '__new__') { onClose && onClose(); return; }
+      const ok = confirm('Delete this day note?');
+      if (!ok) return;
+      onClose && onClose();
+      repo.deleteDayNote?.(selectedId)?.catch?.(() => {});
+      try { onNotesChanged && onNotesChanged(selectedId, ''); } catch {}
+      return;
+    }
+
+    const targetId = (selectedId && selectedId !== '__new__') ? selectedId : autoSavedId;
+    if (!targetId) { onClose && onClose(); return; }
+    const ok = confirm('Delete this note?');
     if (!ok) return;
-    
-    // Close immediately and delete in background
+
     onClose && onClose();
-    
-    // Delete snippet in background (non-blocking)
-    repo.deleteSnippet(selectedId)
-      .then(() => {
-        try { onSnippetsChanged && onSnippetsChanged(null); } catch {}
-      })
-      .catch((err) => {
+    try { onDeleteSnippet && onDeleteSnippet(targetId); } catch {}
+    try { onSnippetsChanged && onSnippetsChanged(null); } catch {}
+    if (repo && user) {
+      repo.deleteSnippet(targetId).catch((err) => {
         console.error('Delete snippet failed', err);
-        // Could show a toast notification here if needed
       });
+    }
   }
 
   // Handle close with unsaved changes warning
@@ -376,27 +405,33 @@ export default function SnippetsDrawer({ open, onClose, repo, user, snippetId = 
   }
 
   async function onTogglePin() {
-    if (!repo || !user) return;
-    if (!selectedId || selectedId === '__new__') return;
+    const targetId = (selectedId && selectedId !== '__new__') ? selectedId : autoSavedId;
+    if (!targetId) return;
     const next = !pinned;
-    
-    // Update UI immediately
     setPinned(next);
-    
-    // Update snippet in background (non-blocking)
-    repo.updateSnippet(selectedId, { pinned: next })
-      .then(() => {
-        try { onSnippetsChanged && onSnippetsChanged(null); } catch {}
-      })
-      .catch((err) => {
+
+    const existing = findLocalSnippet(localSnippets, targetId);
+    const payload = {
+      ...(existing || { id: targetId, title: (title || 'Untitled note').trim(), content: String(content || '') }),
+      id: targetId,
+      pinned: next,
+      updatedAt: new Date().toISOString(),
+    };
+    try { onUpsertSnippet && onUpsertSnippet(payload); } catch {}
+    try { onSnippetsChanged && onSnippetsChanged(payload); } catch {}
+
+    if (repo && user) {
+      repo.updateSnippet(targetId, { pinned: next }).catch((err) => {
         console.error('Toggle pin failed', err);
-        // Revert UI state on error
-        setPinned(!next);
       });
+    }
   }
 
   async function onTogglePublic() {
-    if (!repo || !user) return;
+    if (!repo || !user) {
+      alert('Sign in to share notes with a public link.');
+      return;
+    }
     try {
       setShareSaving(true);
       let ensureId = selectedId;
@@ -423,7 +458,10 @@ export default function SnippetsDrawer({ open, onClose, repo, user, snippetId = 
   }
 
   async function onToggleAllowWrite() {
-    if (!repo || !user) return;
+    if (!repo || !user) {
+      alert('Sign in to enable shared editing.');
+      return;
+    }
     try {
       setShareSaving(true);
       let ensureId = selectedId;
@@ -519,7 +557,7 @@ export default function SnippetsDrawer({ open, onClose, repo, user, snippetId = 
                   {pinned ? (<><Pin size={14} /> Unpin</>) : (<><PinOff size={14} /> Pin</>)}
                 </button>
               )}
-              {type === 'snippet' && (
+              {type === 'snippet' && user && (
                 <button ref={shareBtnRef} type="button" onClick={() => setShowShare((v) => !v)} className="px-2 py-1 text-xs rounded bg-slate-100 dark:bg-slate-800 inline-flex items-center gap-1">
                   <Share2 size={14} /> Share
                 </button>

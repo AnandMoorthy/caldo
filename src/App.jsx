@@ -35,7 +35,7 @@ import FloatingPomodoro from "./components/FloatingPomodoro.jsx";
 import SettingsPage from "./components/settings/SettingsPage.jsx";
 import HomePage, { HomeMeshBackground } from "./components/HomePage.jsx";
 import OverviewPage from "./components/OverviewPage.jsx";
-import { loadTasks, saveTasks, loadStreak, saveStreak, loadDensityPreference, saveDensityPreference, loadRecurringSeries, saveRecurringSeries, loadViewPreference, saveViewPreference, loadSidebarCollapsed, saveSidebarCollapsed, loadSnippetsCache, saveSnippetsCache, loadHabbits, saveHabbits } from "./utils/storage";
+import { loadTasks, saveTasks, loadStreak, saveStreak, loadDensityPreference, saveDensityPreference, loadRecurringSeries, saveRecurringSeries, loadViewPreference, saveViewPreference, loadSidebarCollapsed, saveSidebarCollapsed, loadSnippetsCache, saveSnippetsCache, loadHabbits, saveHabbits, loadJournals, saveJournals, loadMoments, saveMoments } from "./utils/storage";
 import { loadPomodoroDailyStats } from "./utils/pomodoroStats.js";
 import { generateId } from "./utils/uid";
 import { keyFor, monthKeyFromDate, monthKeyFromDateKey, getMonthMapFor } from "./utils/date";
@@ -51,7 +51,7 @@ import { createHabitRepository } from "./services/repositories/habitRepository";
 import { materializeSeries } from "./utils/recurrence";
 import { exportAllCaldoData } from "./utils/exportData";
 import { sortTasksForDay, withCompletionStamp } from "./utils/taskSort";
-import { mergeTasksMaps, mergeHabbits } from "./utils/syncMerge";
+import { mergeTasksMaps, mergeHabbits, mergeItemsById, localItemsNeedingUpload, itemUpdatedAtMs } from "./utils/syncMerge";
 
 // Keep a page mounted after its first visit so switching sidebar tabs
 // does not remount it, replay entrance motion, or flash a loading state.
@@ -127,8 +127,8 @@ export default function App() {
   const skipHabitsCloudSaveRef = useRef(false);
   const [snippetsCache, setSnippetsCache] = useState(() => loadSnippetsCache());
   const [notesCache, setNotesCache] = useState(new Map()); // Cache for day notes
-  const [momentsCache, setMomentsCache] = useState([]); // Cache for moments
-  const [journalsCache, setJournalsCache] = useState([]); // Cache for journals
+  const [momentsCache, setMomentsCache] = useState(() => loadMoments());
+  const [journalsCache, setJournalsCache] = useState(() => loadJournals());
   const [habbits, setHabbits] = useState(() => loadHabbits());
   // profile menu moved into Header component
   const monthStart = startOfMonth(cursor);
@@ -151,8 +151,105 @@ export default function App() {
   const [scopeDialogOpen, setScopeDialogOpen] = useState(false);
   const [iconAnimation, setIconAnimation] = useState({ tab: null, key: 0 });
 
+  const sortJournals = useCallback((items) => {
+    return [...(Array.isArray(items) ? items : [])].sort(
+      (a, b) => itemUpdatedAtMs(b) - itemUpdatedAtMs(a)
+    );
+  }, []);
+
   const handleJournalsChanged = useCallback((items) => {
-    setJournalsCache(Array.isArray(items) ? items : []);
+    setJournalsCache(sortJournals(items));
+  }, [sortJournals]);
+
+  const upsertJournalLocalAndCloud = useCallback(async (entry, sourceId = null) => {
+    if (!entry?.id && !entry?.dateKey) return;
+    const id = String(entry.id || entry.dateKey);
+    const normalized = { ...entry, id, dateKey: String(entry.dateKey || id) };
+    setJournalsCache((prev) => {
+      const filtered = (Array.isArray(prev) ? prev : []).filter(
+        (item) => item?.id !== id && item?.id !== sourceId && item?.dateKey !== normalized.dateKey
+      );
+      return sortJournals([normalized, ...filtered]);
+    });
+    if (user && journalRepoRef.current) {
+      try {
+        await journalRepoRef.current.upsertJournalByDate(normalized.dateKey, normalized, sourceId);
+      } catch (err) {
+        console.error("Failed to sync journal to cloud", err);
+      }
+    }
+  }, [user, sortJournals]);
+
+  const deleteJournalLocalAndCloud = useCallback(async (journalId) => {
+    if (!journalId) return;
+    setJournalsCache((prev) => (Array.isArray(prev) ? prev : []).filter((item) => item?.id !== journalId));
+    if (user && journalRepoRef.current) {
+      try {
+        await journalRepoRef.current.deleteJournal(journalId);
+      } catch (err) {
+        console.error("Failed to delete journal from cloud", err);
+      }
+    }
+  }, [user]);
+
+  const upsertSnippetLocal = useCallback((snippet) => {
+    if (!snippet?.id) return;
+    setSnippetsCache((prev) => {
+      const list = Array.isArray(prev) ? prev : [];
+      const idx = list.findIndex((item) => item?.id === snippet.id);
+      if (idx >= 0) {
+        const next = list.slice();
+        next[idx] = { ...list[idx], ...snippet };
+        return next;
+      }
+      return [snippet, ...list];
+    });
+  }, []);
+
+  const deleteSnippetLocal = useCallback((snippetId) => {
+    if (!snippetId) return;
+    setSnippetsCache((prev) => (Array.isArray(prev) ? prev : []).filter((item) => item?.id !== snippetId));
+  }, []);
+
+  const syncLocalCollectionsToCloud = useCallback(async ({
+    localSnippets,
+    localJournals,
+    localMoments,
+    cloudSnippets,
+    cloudJournals,
+    cloudMoments,
+  }) => {
+    const jobs = [];
+    if (snippetRepoRef.current) {
+      for (const item of localItemsNeedingUpload(localSnippets, cloudSnippets)) {
+        jobs.push(
+          snippetRepoRef.current.upsertSnippet(item).catch((err) => {
+            console.error("Failed to upload local note", item?.id, err);
+          })
+        );
+      }
+    }
+    if (journalRepoRef.current) {
+      for (const item of localItemsNeedingUpload(localJournals, cloudJournals)) {
+        jobs.push(
+          journalRepoRef.current
+            .upsertJournalByDate(item.dateKey || item.id, item, null)
+            .catch((err) => {
+              console.error("Failed to upload local journal", item?.id, err);
+            })
+        );
+      }
+    }
+    if (momentRepoRef.current) {
+      for (const item of localItemsNeedingUpload(localMoments, cloudMoments)) {
+        jobs.push(
+          momentRepoRef.current.saveMoment(item).catch((err) => {
+            console.error("Failed to upload local moment", item?.id, err);
+          })
+        );
+      }
+    }
+    if (jobs.length) await Promise.all(jobs);
   }, []);
   
   // Pomodoro timer state
@@ -306,10 +403,18 @@ export default function App() {
     setSearchIndex(newIndex);
   }, [tasksMap, snippetsCache, momentsCache, journalsCache]);
 
-  // Persist snippets cache to localStorage
+  // Persist snippets / journals / moments cache to localStorage
   useEffect(() => {
     try { saveSnippetsCache(snippetsCache); } catch {}
   }, [snippetsCache]);
+
+  useEffect(() => {
+    try { saveJournals(journalsCache); } catch {}
+  }, [journalsCache]);
+
+  useEffect(() => {
+    try { saveMoments(momentsCache); } catch {}
+  }, [momentsCache]);
 
   useEffect(() => {
     try { saveHabbits(habbits); } catch {}
@@ -735,7 +840,9 @@ export default function App() {
         jobs.push(
           snippetRepoRef.current
             .listSnippets({ includeArchived: false, limit: 500 })
-            .then((items) => setSnippetsCache(items))
+            .then((items) => {
+              setSnippetsCache((prev) => mergeItemsById(prev, items));
+            })
             .catch((err) => console.error('Failed to refresh snippets', err))
         );
       }
@@ -743,7 +850,9 @@ export default function App() {
         jobs.push(
           momentRepoRef.current
             .fetchMoments({ limit: 500 })
-            .then((items) => setMomentsCache(items))
+            .then((items) => {
+              setMomentsCache((prev) => mergeItemsById(prev, items));
+            })
             .catch((err) => console.error('Failed to refresh moments', err))
         );
       }
@@ -751,7 +860,9 @@ export default function App() {
         jobs.push(
           journalRepoRef.current
             .listJournals({ limit: 500 })
-            .then((items) => setJournalsCache(items))
+            .then((items) => {
+              setJournalsCache((prev) => sortJournals(mergeItemsById(prev, items)));
+            })
             .catch((err) => console.error('Failed to refresh journals', err))
         );
       }
@@ -844,20 +955,36 @@ export default function App() {
         momentRepoRef.current = createMomentRepository(u.uid);
         journalRepoRef.current = createJournalRepository(u.uid);
         habitRepoRef.current = createHabitRepository(u.uid);
-        // Warm snippet cache from cloud (non-blocking) and refresh local cache
+        // Merge notes / journals / moments with cloud, then upload local-only or newer rows.
         try {
-          snippetRepoRef.current.listSnippets({ includeArchived: false, limit: 500 }).then((items) => setSnippetsCache(items)).catch(() => {});
-        } catch {}
-        
-        // Load moments cache
-        try {
-          momentRepoRef.current.fetchMoments({ limit: 500 }).then((items) => setMomentsCache(items)).catch(() => {});
-        } catch {}
-
-        // Load journals cache
-        try {
-          journalRepoRef.current.listJournals({ limit: 500 }).then((items) => setJournalsCache(items)).catch(() => {});
-        } catch {}
+          const localSnippets = loadSnippetsCache();
+          const localJournals = loadJournals();
+          const localMoments = loadMoments();
+          const [cloudSnippets, cloudJournals, cloudMoments] = await Promise.all([
+            snippetRepoRef.current.listSnippets({ includeArchived: false, limit: 500 }).catch(() => []),
+            journalRepoRef.current.listJournals({ limit: 500 }).catch(() => []),
+            momentRepoRef.current.fetchMoments({ limit: 500 }).catch(() => []),
+          ]);
+          const mergedSnippets = mergeItemsById(localSnippets, cloudSnippets);
+          const mergedJournals = sortJournals(mergeItemsById(localJournals, cloudJournals));
+          const mergedMoments = mergeItemsById(localMoments, cloudMoments);
+          setSnippetsCache(mergedSnippets);
+          setJournalsCache(mergedJournals);
+          setMomentsCache(mergedMoments);
+          try { saveSnippetsCache(mergedSnippets); } catch {}
+          try { saveJournals(mergedJournals); } catch {}
+          try { saveMoments(mergedMoments); } catch {}
+          await syncLocalCollectionsToCloud({
+            localSnippets: mergedSnippets,
+            localJournals: mergedJournals,
+            localMoments: mergedMoments,
+            cloudSnippets,
+            cloudJournals,
+            cloudMoments,
+          });
+        } catch (err) {
+          console.error('Failed to merge/upload notes, journals, or moments', err);
+        }
 
         // Load habits from cloud (authoritative) without pushing local deletes back up
         try {
@@ -1000,8 +1127,10 @@ export default function App() {
         journalRepoRef.current = null;
         habitRepoRef.current = null;
         habitsSyncReadyRef.current = false;
-        setSnippetsCache([]);
-        setJournalsCache([]);
+        // Keep notes/journals/moments local caches so offline data survives sign-out.
+        setSnippetsCache(loadSnippetsCache());
+        setJournalsCache(loadJournals());
+        setMomentsCache(loadMoments());
         setRecurringEnabled(false); // Disable recurring tasks when not logged in
         setDeleteAllTasksEnabled(false);
         setStreak((s) => ensureStreakUpToDate(s));
@@ -1015,7 +1144,7 @@ export default function App() {
       }
     });
     return () => unsub();
-  }, []);
+  }, [sortJournals, syncLocalCollectionsToCloud]);
 
   // No effect-based triggers; we trigger celebration directly from user actions when a day becomes fully complete.
 
@@ -2960,7 +3089,10 @@ export default function App() {
                 const list = tasksMap[dk] || [];
                 return list.some((item) => item && item.id !== 'day_note');
               }) ||
-              (Array.isArray(habbits) && habbits.length > 0)
+              (Array.isArray(habbits) && habbits.length > 0) ||
+              (Array.isArray(snippetsCache) && snippetsCache.length > 0) ||
+              (Array.isArray(journalsCache) && journalsCache.length > 0) ||
+              (Array.isArray(momentsCache) && momentsCache.length > 0)
             }
             pomodoroEnabled={pomodoroEnabled}
             pomodoroDailyStats={pomodoroDailyStats}
@@ -3029,6 +3161,13 @@ export default function App() {
           <NotesPage
             user={user}
             snippetRepo={snippetRepoRef.current}
+            onTogglePinLocal={(id, pinned) => {
+              upsertSnippetLocal({
+                id,
+                pinned: !!pinned,
+                updatedAt: new Date().toISOString(),
+              });
+            }}
             onOpenSnippetEditor={(id) => { 
               // Close other drawers to avoid conflicts
               setJournalDrawerOpen(false);
@@ -3198,14 +3337,10 @@ export default function App() {
           repo={snippetRepoRef.current}
           user={user}
           snippetId={snippetsDrawerId}
-          onSnippetsChanged={(/* _ */) => {
-            // Refresh cache lightly via repo
-            try {
-              if (snippetRepoRef.current && user) {
-                snippetRepoRef.current.listSnippets({ includeArchived: false, limit: 500 }).then((items) => setSnippetsCache(items)).catch(() => {});
-              }
-            } catch {}
-          }}
+          localSnippets={snippetsCache}
+          onUpsertSnippet={upsertSnippetLocal}
+          onDeleteSnippet={deleteSnippetLocal}
+          onSnippetsChanged={() => {}}
         />
 
         <JournalDrawer
@@ -3214,16 +3349,11 @@ export default function App() {
           onBindClose={bindJournalClose}
           repo={journalRepoRef.current}
           user={user}
+          journals={journalsCache}
           journalId={journalDrawerId}
           initialDateKey={journalInitialDateKey}
-          onJournalsChanged={async () => {
-            try {
-              if (journalRepoRef.current && user) {
-                const items = await journalRepoRef.current.listJournals({ limit: 500 });
-                setJournalsCache(items);
-              }
-            } catch {}
-          }}
+          onSaveJournal={upsertJournalLocalAndCloud}
+          onDeleteJournal={deleteJournalLocalAndCloud}
         />
 
         <ScopeDialog

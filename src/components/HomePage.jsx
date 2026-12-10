@@ -35,7 +35,6 @@ const PILLARS = [
     icon: StickyNote,
     tint: "bg-indigo-500",
     soft: "bg-indigo-50 dark:bg-indigo-950/40",
-    needsSignIn: true,
   },
   {
     key: "journal",
@@ -44,7 +43,6 @@ const PILLARS = [
     icon: BookOpenText,
     tint: "bg-cyan-500",
     soft: "bg-cyan-50 dark:bg-cyan-950/40",
-    needsSignIn: true,
   },
   {
     key: "moments",
@@ -53,7 +51,6 @@ const PILLARS = [
     icon: Sparkles,
     tint: "bg-pink-500",
     soft: "bg-pink-50 dark:bg-pink-950/40",
-    needsSignIn: true,
   },
   {
     key: "habits",
@@ -65,11 +62,7 @@ const PILLARS = [
   },
 ];
 
-function openPillar(pillar, { user, onChangeTab, onSignIn }) {
-  if (pillar.needsSignIn && !user) {
-    onSignIn && onSignIn();
-    return;
-  }
+function openPillar(pillar, { onChangeTab }) {
   onChangeTab && onChangeTab(pillar.key);
 }
 
@@ -166,7 +159,7 @@ function PillarGrid({ user, onChangeTab, onSignIn }) {
           <button
             key={pillar.key}
             type="button"
-            onClick={() => openPillar(pillar, { user, onChangeTab, onSignIn })}
+            onClick={() => openPillar(pillar, { onChangeTab })}
             className={`group flex flex-col items-start rounded-2xl p-5 text-left transition-transform duration-200 hover:-translate-y-0.5 ${pillar.soft}`}
           >
             <span className={`mb-4 inline-flex h-10 w-10 items-center justify-center rounded-full text-white ${pillar.tint}`}>
@@ -174,9 +167,6 @@ function PillarGrid({ user, onChangeTab, onSignIn }) {
             </span>
             <span className="flex w-full items-center gap-2">
               <span className="text-base font-semibold text-slate-900 dark:text-slate-100">{pillar.label}</span>
-              {pillar.needsSignIn && !user && (
-                <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Sign in</span>
-              )}
               <ChevronRight
                 size={16}
                 className="ml-auto text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-500 dark:text-slate-600"
@@ -253,7 +243,7 @@ function WelcomeView({ user, onChangeTab, onSignIn, onStartToday }) {
             Everything in one place
           </h2>
           <p className="mt-3 text-base text-slate-600 dark:text-slate-300">
-            Open any part of CalDo, or sign in to keep notes, journal, and moments with you.
+            Open any part of CalDo. Sign in anytime to sync notes, journal, and moments to the cloud.
           </p>
         </div>
         <PillarGrid user={user} onChangeTab={onChangeTab} onSignIn={onSignIn} />
@@ -399,16 +389,10 @@ function GistView({
               />
               <StatChip
                 icon={BookOpenText}
-                value={!user ? "-" : journalToday ? "Done" : "Open"}
+                value={journalToday ? "Done" : "Open"}
                 label="Journal"
                 accent="bg-cyan-100 text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-300"
-                onClick={() => {
-                  if (!user) {
-                    onSignIn && onSignIn();
-                    return;
-                  }
-                  onOpenJournal && onOpenJournal();
-                }}
+                onClick={() => onOpenJournal && onOpenJournal()}
               />
               {pomodoroEnabled && (
                 <StatChip

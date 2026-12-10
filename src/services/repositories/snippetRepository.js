@@ -53,8 +53,8 @@ export class SnippetRepository {
     return items;
   }
 
-  async createSnippet({ title, content = '', tags = [], language = null, pinned = false } = {}) {
-    const docRef = this.snippetsRef().doc();
+  async createSnippet({ id = null, title, content = '', tags = [], language = null, pinned = false, archived = false, createdAt = null } = {}) {
+    const docRef = id ? this.snippetsRef().doc(String(id)) : this.snippetsRef().doc();
     const payload = {
       ownerUid: this.userId,
       title: (title || 'Untitled note').trim(),
@@ -62,14 +62,40 @@ export class SnippetRepository {
       tags: Array.isArray(tags) ? tags : [],
       language: language || null,
       pinned: !!pinned,
-      archived: false,
+      archived: !!archived,
       copyCount: 0,
       lastCopiedAt: null,
-      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      createdAt: createdAt || firebase.firestore.FieldValue.serverTimestamp(),
       updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
     };
-    await docRef.set(payload);
-    return { id: docRef.id, ...payload };
+    const sanitized = Object.fromEntries(Object.entries(payload).filter(([, v]) => v !== undefined));
+    await docRef.set(sanitized, { merge: true });
+    return { id: docRef.id, ...sanitized };
+  }
+
+  // Upsert a full note document (used when uploading local-first notes after sign-in).
+  async upsertSnippet(snippet) {
+    if (!snippet?.id) throw new Error('snippet.id is required');
+    const payload = {
+      ownerUid: this.userId,
+      title: (snippet.title || 'Untitled note').trim(),
+      content: String(snippet.content || ''),
+      tags: Array.isArray(snippet.tags) ? snippet.tags : [],
+      language: snippet.language || null,
+      pinned: !!snippet.pinned,
+      archived: !!snippet.archived,
+      copyCount: Number(snippet.copyCount) || 0,
+      lastCopiedAt: snippet.lastCopiedAt || null,
+      isPublic: !!snippet.isPublic,
+      publicSlug: snippet.publicSlug || null,
+      allowWrite: !!snippet.allowWrite,
+      editToken: snippet.editToken || null,
+      createdAt: snippet.createdAt || firebase.firestore.FieldValue.serverTimestamp(),
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+    };
+    const sanitized = Object.fromEntries(Object.entries(payload).filter(([, v]) => v !== undefined));
+    await this.snippetsRef().doc(String(snippet.id)).set(sanitized, { merge: true });
+    return { id: snippet.id, ...sanitized };
   }
 
   async updateSnippet(snippetId, partial) {

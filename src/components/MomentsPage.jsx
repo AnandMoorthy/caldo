@@ -4,14 +4,32 @@ import { Loader2, Plus } from 'lucide-react';
 import PageSectionHeader from './PageSectionHeader.jsx';
 import { createMomentRepository } from '../services/repositories/momentRepository';
 import { generateId } from '../utils/uid';
+import {
+  loadMomentCategories,
+  saveMomentCategories,
+} from '../utils/storage';
 import MomentCard from './MomentCard';
 import AddMoment from './AddMoment';
+
+const DEFAULT_CATEGORIES = [
+  { id: 'personal', name: 'Personal' },
+  { id: 'work', name: 'Work' },
+  { id: 'health', name: 'Health' },
+  { id: 'learning', name: 'Learning' },
+  { id: 'social', name: 'Social' },
+  { id: 'creative', name: 'Creative' },
+];
+
+function readLocalCategories() {
+  const stored = loadMomentCategories();
+  return stored.length ? stored : DEFAULT_CATEGORIES;
+}
 
 export default function MomentsPage({ user, onMomentsChanged, initialMoments = [] }) {
   const seeded = Array.isArray(initialMoments) ? initialMoments : [];
   const [moments, setMoments] = useState(seeded);
-  const [categories, setCategories] = useState([]);
-  const [loading, setLoading] = useState(seeded.length === 0);
+  const [categories, setCategories] = useState(readLocalCategories);
+  const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [adding, setAdding] = useState(false);
@@ -19,101 +37,68 @@ export default function MomentsPage({ user, onMomentsChanged, initialMoments = [
 
   const momentRepoRef = useRef(null);
 
-  // Load moments and categories
-  const loadData = useCallback(async () => {
+  useEffect(() => {
+    setMoments(Array.isArray(initialMoments) ? initialMoments : []);
+  }, [initialMoments]);
+
+  useEffect(() => {
     if (!user?.uid) {
+      momentRepoRef.current = null;
+      setCategories(readLocalCategories());
       setLoading(false);
-      setMoments([]);
-      setCategories([]);
       return;
     }
 
-    // Create repository if not exists
-    if (!momentRepoRef.current) {
-      momentRepoRef.current = createMomentRepository(user.uid);
-    }
-    
-    console.log('Loading moments data for user:', user.uid);
-    
-    try {
-      if (moments.length === 0) setLoading(true);
-      setError(null);
-      
-      // Load moments first (main data)
-      console.log('Fetching moments...');
-      const momentsData = await momentRepoRef.current.fetchMoments({ limit: 100 });
-      console.log('Moments loaded:', momentsData.length);
-      setMoments(momentsData);
-      
-      // Load categories separately (non-blocking)
+    momentRepoRef.current = createMomentRepository(user.uid);
+
+    let mounted = true;
+    (async () => {
       try {
-        console.log('Fetching categories...');
         const categoriesData = await momentRepoRef.current.getCategories();
-        console.log('Categories loaded:', categoriesData.length);
-        setCategories(categoriesData);
+        if (!mounted) return;
+        const next = Array.isArray(categoriesData) && categoriesData.length
+          ? categoriesData
+          : DEFAULT_CATEGORIES;
+        setCategories(next);
+        try { saveMomentCategories(next); } catch {}
       } catch (categoryErr) {
         console.warn('Error loading categories:', categoryErr);
-        // Set default categories if loading fails
-        const defaultCategories = [
-          { id: 'personal', name: 'Personal' },
-          { id: 'work', name: 'Work' },
-          { id: 'health', name: 'Health' },
-          { id: 'learning', name: 'Learning' },
-          { id: 'social', name: 'Social' },
-          { id: 'creative', name: 'Creative' },
-        ];
-        setCategories(defaultCategories);
+        if (mounted) setCategories(readLocalCategories());
       }
-    } catch (err) {
-      console.error('Error loading moments:', err);
-      setError('Failed to load moments. Please try again.');
-    } finally {
-      console.log('Loading complete, setting loading to false');
-      setLoading(false);
-    }
-  }, [user?.uid]);
+    })();
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  // Cleanup effect
-  useEffect(() => {
     return () => {
-      // Reset repository when component unmounts or user changes
-      momentRepoRef.current = null;
+      mounted = false;
     };
   }, [user?.uid]);
 
+  const publishMoments = useCallback((next) => {
+    setMoments(next);
+    onMomentsChanged?.(next);
+  }, [onMomentsChanged]);
+
   const handleSaveMoment = async (momentData) => {
-    if (!user?.uid || !momentRepoRef.current) return;
-    
+    const now = new Date().toISOString();
     const newMoment = {
       id: generateId(),
       ...momentData,
-      createdAt: new Date(), // Add local timestamp for immediate display
+      createdAt: now,
+      updatedAt: now,
       editCount: 0,
     };
-    
-    // Optimistic update - add to UI immediately
+
     const updatedMoments = [newMoment, ...moments];
-    setMoments(updatedMoments);
-    onMomentsChanged?.(updatedMoments);
-    
+    publishMoments(updatedMoments);
+
+    if (!user?.uid || !momentRepoRef.current) return;
+
     try {
       setSaving(true);
       setError(null);
-      
-      // Save to Firestore in background
       await momentRepoRef.current.saveMoment(newMoment);
     } catch (err) {
       console.error('Error saving moment:', err);
-      setError('Failed to save moment. Please try again.');
-      
-      // Remove the moment from the list if save failed
-      const rollbackMoments = moments.filter(moment => moment.id !== newMoment.id);
-      setMoments(rollbackMoments);
-      onMomentsChanged?.(rollbackMoments);
+      setError('Saved locally. Cloud sync failed — will retry when you are back online.');
     } finally {
       setSaving(false);
     }
@@ -124,44 +109,39 @@ export default function MomentsPage({ user, onMomentsChanged, initialMoments = [
   };
 
   const handleSaveEdit = async (momentId, updates) => {
-    if (!momentRepoRef.current) return;
-    
-    // Find the original moment for rollback
     const originalMoment = moments.find(m => m.id === momentId);
     if (!originalMoment) return;
-    
-    const updatedMoment = { 
-      ...originalMoment, 
-      ...updates, 
-      editCount: (originalMoment.editCount || 0) + 1 
+
+    if ((originalMoment.editCount || 0) >= 1) {
+      setError('This moment has already been edited and cannot be modified again.');
+      return;
+    }
+
+    const updatedMoment = {
+      ...originalMoment,
+      ...updates,
+      editCount: (originalMoment.editCount || 0) + 1,
+      updatedAt: new Date().toISOString(),
     };
-    
-    // Optimistic update - update UI immediately
-    const updatedMoments = moments.map(moment => 
+
+    const updatedMoments = moments.map(moment =>
       moment.id === momentId ? updatedMoment : moment
     );
-    setMoments(updatedMoments);
-    onMomentsChanged?.(updatedMoments);
+    publishMoments(updatedMoments);
     setEditingId(null);
-    
+
+    if (!momentRepoRef.current || !user?.uid) return;
+
     try {
       setSaving(true);
       setError(null);
-      
-      // Save to Firestore in background
       await momentRepoRef.current.updateMoment(momentId, updates);
     } catch (err) {
       console.error('Error updating moment:', err);
-      
-      // Rollback the optimistic update
-      setMoments(moments);
-      onMomentsChanged?.(moments);
-      setEditingId(momentId); // Re-open edit mode
-      
       if (err.message.includes('already been edited')) {
         setError('This moment has already been edited and cannot be modified again.');
       } else {
-        setError('Failed to update moment. Please try again.');
+        setError('Saved locally. Cloud sync failed — will retry when you are back online.');
       }
     } finally {
       setSaving(false);
@@ -173,48 +153,39 @@ export default function MomentsPage({ user, onMomentsChanged, initialMoments = [
   };
 
   const handleDeleteMoment = async (momentId) => {
-    if (!momentRepoRef.current) return;
-    
-    // Find the moment to delete for rollback
     const momentToDelete = moments.find(m => m.id === momentId);
     if (!momentToDelete) return;
-    
-    // Optimistic update - remove from UI immediately
+
     const updatedMoments = moments.filter(moment => moment.id !== momentId);
-    setMoments(updatedMoments);
-    onMomentsChanged?.(updatedMoments);
-    
+    publishMoments(updatedMoments);
+
+    if (!momentRepoRef.current || !user?.uid) return;
+
     try {
       setSaving(true);
       setError(null);
-      
-      // Delete from Firestore in background
       await momentRepoRef.current.deleteMoment(momentId);
     } catch (err) {
       console.error('Error deleting moment:', err);
-      setError('Failed to delete moment. Please try again.');
-      
-      // Rollback the optimistic update
-      const rollbackMoments = [...moments, momentToDelete];
-      setMoments(rollbackMoments);
-      onMomentsChanged?.(rollbackMoments);
+      setError('Removed locally. Cloud sync failed — will retry when you are back online.');
     } finally {
       setSaving(false);
     }
   };
 
   const handleCategoriesChange = async (newCategories) => {
-    if (!momentRepoRef.current) return;
-    
+    setCategories(newCategories);
+    try { saveMomentCategories(newCategories); } catch {}
+
+    if (!momentRepoRef.current || !user?.uid) return;
+
     try {
       setSaving(true);
       setError(null);
-      
       await momentRepoRef.current.saveCategories(newCategories);
-      setCategories(newCategories);
     } catch (err) {
       console.error('Error saving categories:', err);
-      setError('Failed to save categories. Please try again.');
+      setError('Categories saved locally. Cloud sync failed.');
     } finally {
       setSaving(false);
     }
@@ -236,7 +207,7 @@ export default function MomentsPage({ user, onMomentsChanged, initialMoments = [
             <button
               type="button"
               onClick={() => setAdding(true)}
-              disabled={!user || loading}
+              disabled={loading}
               className="shrink-0 inline-flex items-center justify-center gap-1 h-9 px-3 text-xs rounded-lg bg-indigo-600 text-white hover:bg-indigo-500 disabled:opacity-60 touch-manipulation"
             >
               {loading && moments.length === 0 ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
@@ -262,11 +233,7 @@ export default function MomentsPage({ user, onMomentsChanged, initialMoments = [
         </motion.div>
       )}
 
-      {!user ? (
-        <div className="p-3 text-sm text-slate-500 dark:text-slate-400">
-          Sign in to view moments.
-        </div>
-      ) : loading && moments.length === 0 ? (
+      {loading && moments.length === 0 ? (
         <div className="p-3 flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
           <Loader2 size={16} className="animate-spin" />
           Loading moments...
@@ -288,6 +255,7 @@ export default function MomentsPage({ user, onMomentsChanged, initialMoments = [
           {moments.length === 0 && !adding ? (
             <div className="p-3 text-sm text-slate-500 dark:text-slate-400">
               No moments yet. Tap New to add your first moment.
+              {!user ? " Moments stay on this device until you sign in." : ""}
             </div>
           ) : (
             moments.map((moment) => (
