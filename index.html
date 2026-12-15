@@ -15,8 +15,74 @@
     <script src="boot/theme.js"></script>
     <link rel="apple-touch-icon" sizes="192x192" href="icons/icon-192.png" />
     <link rel="apple-touch-icon" sizes="512x512" href="icons/icon-512.png" />
+    <style>
+      /* Branded launch screen — matches header lockup until React mounts */
+      #app-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+        background: var(--chrome-bg, #ffffff);
+        transition: opacity 180ms ease, visibility 180ms ease;
+      }
+      #app-splash.app-splash--hide {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+      #app-splash .app-splash__brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      #app-splash .app-splash__logo {
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        flex-shrink: 0;
+        display: block;
+      }
+      #app-splash .app-splash__text {
+        min-width: 0;
+      }
+      #app-splash .app-splash__name {
+        margin: 0;
+        font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-size: 28px;
+        font-weight: 700;
+        letter-spacing: -0.025em;
+        line-height: 1;
+        color: #0f172a;
+      }
+      #app-splash .app-splash__tagline {
+        margin: 8px 0 0;
+        font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-size: 12px;
+        font-weight: 500;
+        line-height: 1.2;
+        color: #64748b;
+      }
+      html.dark #app-splash .app-splash__name {
+        color: #f1f5f9;
+      }
+      html.dark #app-splash .app-splash__tagline {
+        color: #94a3b8;
+      }
+    </style>
   </head>
   <body>
+    <div id="app-splash" role="status" aria-live="polite" aria-label="CalDo loading">
+      <div class="app-splash__brand">
+        <img class="app-splash__logo" src="icons/logo.svg" width="48" height="48" alt="" draggable="false" />
+        <div class="app-splash__text">
+          <p class="app-splash__name">CalDo</p>
+          <p class="app-splash__tagline">Plan. Note. Remember.</p>
+        </div>
+      </div>
+    </div>
     <div id="root"></div>
     <script src="boot/pwa.js"></script>
     <script type="module" src="/src/main.jsx"></script>
