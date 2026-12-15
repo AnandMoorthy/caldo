@@ -25,7 +25,7 @@ function dismissAppSplash() {
 
 // Keep the branded splash visible briefly so launch doesn't flash past it on fast loads.
 const splashShownAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
-const SPLASH_MIN_MS = 450;
+const SPLASH_MIN_MS = 1100;
 requestAnimationFrame(() => {
   requestAnimationFrame(() => {
     const elapsed = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - splashShownAt;
