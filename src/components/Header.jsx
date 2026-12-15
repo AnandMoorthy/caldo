@@ -1,9 +1,35 @@
 import React, { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
+import { format } from "date-fns";
 import { FileUp as ImportIcon, FileDown as ExportIcon, User as UserIcon, Download as InstallIcon, Flame as StreakIcon, Moon, Sun, HelpCircle, Search, Timer, Settings } from "lucide-react";
 import { useTheme } from "../theme.jsx";
 import TabSwitcher from "./TabSwitcher";
 import Logo from "./Logo.jsx";
+
+function useCurrentTime(tickMs = 1000) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), tickMs);
+    return () => clearInterval(id);
+  }, [tickMs]);
+  return now;
+}
+
+function CurrentTimeChip({ className = "" }) {
+  const now = useCurrentTime(1000);
+  const label = format(now, "h:mm a");
+  const fullLabel = format(now, "EEEE, MMM d · h:mm:ss a");
+  return (
+    <time
+      dateTime={now.toISOString()}
+      title={fullLabel}
+      aria-label={`Current time ${label}`}
+      className={`inline-flex items-center h-8 px-2.5 rounded-full text-xs font-medium tabular-nums text-slate-600 dark:text-slate-300 bg-slate-100/80 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 ${className}`}
+    >
+      {label}
+    </time>
+  );
+}
 
 function Avatar({ user }) {
   function getInitials() {
@@ -338,6 +364,7 @@ export default function Header({ user, onSignInWithGoogle, onSignOut, onExportJS
               <InstallIcon size={20} />
             </button>
           )}
+          <CurrentTimeChip />
           <motion.div
             key={Number(currentStreak) || 0}
             initial={{ scale: 0.9, opacity: 0.8 }}

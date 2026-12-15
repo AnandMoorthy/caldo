@@ -396,7 +396,7 @@ export default function WeekView({
                     onToggleSubtask={onToggleSubtask}
                     onDeleteSubtask={onDeleteSubtask}
                     onStartPomodoro={onStartPomodoro}
-                    density={showExpandedContent ? "compact" : "minified"}
+                    density="minified"
                     fullHeight
                     emptyMessage={showExpandedContent ? "No tasks for this day" : ""}
                     recurringSeries={recurringSeries}
@@ -404,7 +404,7 @@ export default function WeekView({
                     hidePriorityLabel={true}
                     hideSubtaskButton={true}
                     hideActions={!showExpandedContent}
-                    wrapTitle={showExpandedContent}
+                    wrapTitle={false}
                   />
                 </div>
               </div>
