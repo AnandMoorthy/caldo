@@ -121,7 +121,7 @@ export default function FloatingPomodoro({
   // Keep the widget above the bottom nav (and view island on desktop tasks)
   const getMaxY = (dimensions = getWidgetDimensions()) => {
     const isMobile = window.innerWidth < 640;
-    const bottomReserve = isMobile ? 88 : 72; // nav / island clearance
+    const bottomReserve = isMobile ? 96 : 72; // floating island / desktop island clearance
     return Math.max(0, window.innerHeight - dimensions.height - bottomReserve);
   };
 

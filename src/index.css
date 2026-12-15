@@ -34,13 +34,13 @@ body {
 
 /*
   Mobile chrome tokens:
-  --nav-h: bottom tab bar content height (py-2 + h-14 ≈ 4.5rem)
-  --content-pb: clearance above the bottom nav + home indicator
+  --nav-h: floating island content height (h-12 + py ≈ 3.75rem)
+  --content-pb: clearance above the floating island + bottom inset + home indicator
   Desktop (sm+) clears the optional view island instead.
 */
 :root {
-  --nav-h: 4.5rem;
-  --content-pb: calc(var(--nav-h) + 1rem + env(safe-area-inset-bottom, 0px));
+  --nav-h: 3.75rem;
+  --content-pb: calc(var(--nav-h) + 1.75rem + env(safe-area-inset-bottom, 0px));
   --island-pb: calc(5.5rem + env(safe-area-inset-bottom, 0px));
 }
 
