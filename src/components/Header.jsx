@@ -212,7 +212,6 @@ export default function Header({ user, onSignInWithGoogle, onSignOut, onExportJS
                 <Timer size={20} />
               </button>
             )}
-            <CurrentTimeChip />
             <motion.div
               key={Number(currentStreak) || 0}
               initial={{ scale: 0.9, opacity: 0.8 }}
