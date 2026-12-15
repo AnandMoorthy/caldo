@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Trash2, Copy, Pin, PinOff, Loader2, Share2 } from "lucide-react";
+import { X, Trash2, Copy, Pin, PinOff, Loader2, Share2, ExternalLink } from "lucide-react";
 import RichTextEditor from "./RichTextEditor";
 import { generateId } from "../utils/uid";
 
@@ -548,36 +548,68 @@ export default function SnippetsDrawer({
                 <div className="text-sm font-medium text-slate-700 dark:text-slate-300">{dateLabel}</div>
               </div>
             )}
-            <div className="flex items-center gap-2 mb-2">
-              <button type="button" onClick={onCopy} className="px-2 py-1 text-xs rounded bg-slate-100 dark:bg-slate-800 inline-flex items-center gap-1">
-                <Copy size={14} /> Copy
-              </button>
-              {type === 'snippet' && selectedId && selectedId !== '__new__' && (
-                <button type="button" onClick={onTogglePin} className="px-2 py-1 text-xs rounded bg-slate-100 dark:bg-slate-800 inline-flex items-center gap-1">
-                  {pinned ? (<><Pin size={14} /> Unpin</>) : (<><PinOff size={14} /> Pin</>)}
-                </button>
-              )}
-              {type === 'snippet' && user && (
-                <button ref={shareBtnRef} type="button" onClick={() => setShowShare((v) => !v)} className="px-2 py-1 text-xs rounded bg-slate-100 dark:bg-slate-800 inline-flex items-center gap-1">
-                  <Share2 size={14} /> Share
-                </button>
-              )}
-              {type === 'snippet' && selectedId && selectedId !== '__new__' && (
-                <a
-                  href={`#/x/sn/${selectedId}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="px-2 py-1 text-xs rounded bg-slate-100 dark:bg-slate-800 inline-flex items-center gap-1"
+            <div className="relative mb-3">
+              <div className="inline-flex items-center gap-0.5 p-1 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/80 dark:bg-slate-800/60 shadow-sm backdrop-blur-sm">
+                <button
+                  type="button"
+                  onClick={onCopy}
+                  className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-slate-100 hover:shadow-sm transition-all"
+                  data-tip="Copy note"
+                  aria-label="Copy note"
                 >
-                  Open in new tab
-                </a>
-              )}
-              <button type="button" onClick={onDelete} className="ml-auto px-2 py-1 text-xs rounded bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300 inline-flex items-center gap-1">
-                <Trash2 size={14} /> Delete
-              </button>
+                  <Copy size={14} />
+                  <span className="hidden sm:inline">Copy</span>
+                </button>
+                {type === 'snippet' && selectedId && selectedId !== '__new__' && (
+                  <button
+                    type="button"
+                    onClick={onTogglePin}
+                    className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-medium transition-all ${
+                      pinned
+                        ? 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 shadow-sm'
+                        : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-slate-100 hover:shadow-sm'
+                    }`}
+                    data-tip={pinned ? 'Unpin note' : 'Pin note'}
+                    aria-label={pinned ? 'Unpin note' : 'Pin note'}
+                  >
+                    {pinned ? <Pin size={14} /> : <PinOff size={14} />}
+                    <span className="hidden sm:inline">{pinned ? 'Pinned' : 'Pin'}</span>
+                  </button>
+                )}
+                {type === 'snippet' && user && (
+                  <button
+                    ref={shareBtnRef}
+                    type="button"
+                    onClick={() => setShowShare((v) => !v)}
+                    className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-medium transition-all ${
+                      showShare
+                        ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-sm'
+                        : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-slate-100 hover:shadow-sm'
+                    }`}
+                    data-tip="Share note"
+                    aria-label="Share note"
+                  >
+                    <Share2 size={14} />
+                    <span className="hidden sm:inline">Share</span>
+                  </button>
+                )}
+                {type === 'snippet' && selectedId && selectedId !== '__new__' && (
+                  <a
+                    href={`#/x/sn/${selectedId}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-slate-100 hover:shadow-sm transition-all"
+                    data-tip="Open in new tab"
+                    aria-label="Open in new tab"
+                  >
+                    <ExternalLink size={14} />
+                    <span className="hidden sm:inline">Open</span>
+                  </a>
+                )}
+              </div>
 
               {type === 'snippet' && showShare && (
-                <div ref={sharePanelRef} style={{ position: 'fixed', top: `${shareStyle.top}px`, left: `${shareStyle.left}px`, width: 'min(560px, 90vw)' }} className="z-[75] p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl">
+                <div ref={sharePanelRef} style={{ position: 'fixed', top: `${shareStyle.top}px`, left: `${shareStyle.left}px`, width: 'min(560px, 90vw)' }} className="z-[75] p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl">
                   <div className="text-xs font-medium text-slate-600 dark:text-slate-300 mb-2 flex items-center gap-2">
                     <span>Share note</span>
                     {shareSaving && <Loader2 size={14} className="animate-spin text-slate-500" />}
@@ -594,7 +626,7 @@ export default function SnippetsDrawer({
                       </div>
                       <button
                         type="button"
-                        className="ml-auto px-2 py-0.5 text-[11px] rounded bg-slate-100 dark:bg-slate-800"
+                        className="ml-auto px-2 py-0.5 text-[11px] rounded-lg bg-slate-100 dark:bg-slate-800"
                         onClick={() => {
                           const url = `${window.location.origin}${window.location.pathname}#/s/${publicSlug}`;
                           navigator.clipboard.writeText(url).then(() => {
@@ -619,7 +651,7 @@ export default function SnippetsDrawer({
                       </div>
                       <button
                         type="button"
-                        className="ml-auto px-2 py-0.5 text-[11px] rounded bg-slate-100 dark:bg-slate-800"
+                        className="ml-auto px-2 py-0.5 text-[11px] rounded-lg bg-slate-100 dark:bg-slate-800"
                         onClick={() => {
                           const params = editToken ? `?t=${encodeURIComponent(editToken)}` : '';
                           const url = `${window.location.origin}${window.location.pathname}#/s/${publicSlug}${params}`;
@@ -653,20 +685,39 @@ export default function SnippetsDrawer({
             {/* Share panel moved to the toolbar popover above */}
           </div>
 
-          <div className="shrink-0 p-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2 drawer-safe-footer bg-white dark:bg-slate-900">
-            <button type="button" onClick={handleClose} className="px-3 py-1.5 text-sm rounded bg-slate-50 dark:bg-slate-800 dark:text-slate-200">
-              Close
-            </button>
-            <motion.button
-              type="button"
-              onClick={onSave}
-              className={`px-3 py-1.5 text-sm rounded text-white inline-flex items-center gap-2 ${saving ? 'bg-indigo-500' : 'bg-indigo-600'}`}
-              animate={saving ? { scale: [1, 0.98, 1], opacity: [1, 0.8, 1] } : {}}
-              transition={{ duration: 0.6, type: 'spring', stiffness: 250, damping: 20 }}
-              disabled={saving}
-            >
-              {saving ? 'Saving…' : 'Save'}
-            </motion.button>
+          <div className="shrink-0 px-4 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 drawer-safe-footer bg-white dark:bg-slate-900">
+            <div>
+              {((selectedId && selectedId !== '__new__') || autoSavedId) ? (
+                <button
+                  type="button"
+                  onClick={onDelete}
+                  disabled={saving}
+                  className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 disabled:opacity-60 dark:border-red-900/50 dark:text-red-300 dark:hover:bg-red-900/20"
+                >
+                  <Trash2 size={14} />
+                  Delete
+                </button>
+              ) : null}
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleClose}
+                className="px-3 py-2 text-sm rounded-lg bg-slate-50 dark:bg-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
+              >
+                Close
+              </button>
+              <motion.button
+                type="button"
+                onClick={onSave}
+                className={`px-4 py-2 text-sm rounded-lg text-white inline-flex items-center gap-2 ${saving ? 'bg-indigo-500' : 'bg-indigo-600 hover:bg-indigo-500'}`}
+                animate={saving ? { scale: [1, 0.98, 1], opacity: [1, 0.8, 1] } : {}}
+                transition={{ duration: 0.6, type: 'spring', stiffness: 250, damping: 20 }}
+                disabled={saving}
+              >
+                {saving ? 'Saving…' : 'Save'}
+              </motion.button>
+            </div>
           </div>
         </motion.aside>
       )}

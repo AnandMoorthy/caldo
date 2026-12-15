@@ -130,18 +130,56 @@ function TaskCard({ t, onDragStartTask, onToggleDone, onOpenEditModal, onDeleteT
   const isMinified = density === 'minified';
   const isCompact = density === 'compact';
   const cardPad = isMinified
-    ? hideActions
-      ? 'px-1.5 py-1 sm:px-1.5 sm:py-1'
-      : 'px-2 py-1.5 sm:p-1.5 sm:pr-2'
+    ? 'px-1.5 py-1 sm:px-1.5 sm:py-1'
     : isCompact
     ? 'px-2.5 py-2 sm:p-2 sm:pr-3'
     : 'px-2.5 py-2 sm:p-3 sm:pr-4';
-  const titleCls = isMinified ? 'text-[12px] sm:text-[13px]' : 'text-[14px] sm:text-[15px]';
+  const titleCls = isMinified ? 'text-[12px] sm:text-[13px] leading-tight' : 'text-[14px] sm:text-[15px]';
   const showNotesPreview = !!notes && !isMinified;
-  const iconSize = 15;
-  const actionBtn = `inline-flex items-center justify-center h-8 w-8 rounded-md touch-manipulation active:scale-95 transition-colors`;
-  const checkHit = hideActions ? 'h-6 w-6' : 'h-8 w-8';
-  const checkBox = hideActions ? 'h-3.5 w-3.5 rounded-[4px]' : 'h-[18px] w-[18px] rounded-[5px]';
+  const iconSize = isMinified ? 13 : 15;
+  const actionBtn = `inline-flex items-center justify-center ${isMinified ? 'h-6 w-6' : 'h-8 w-8'} rounded-md touch-manipulation active:scale-95 transition-colors`;
+  const checkHit = hideActions || isMinified ? 'h-6 w-6' : 'h-8 w-8';
+  const checkBox = hideActions || isMinified ? 'h-3.5 w-3.5 rounded-[4px]' : 'h-[18px] w-[18px] rounded-[5px]';
+  const inlineMinifiedActions = isMinified && !hideActions;
+
+  const primaryActions = !hideActions ? (
+    <div className={`flex items-center shrink-0 ${isMinified ? '-mr-0.5' : '-mr-1.5'}`}>
+      <button
+        type="button"
+        onClick={() => onOpenEditModal(t)}
+        className={`${actionBtn} text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/30`}
+        data-tip="Edit"
+        aria-label="Edit"
+      >
+        <Pencil size={iconSize} />
+      </button>
+      {onStartPomodoro && !isDone && (
+        <button
+          type="button"
+          onClick={() => onStartPomodoro(t)}
+          disabled={isFutureTask}
+          className={`${actionBtn} ${
+            isFutureTask
+              ? 'text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-50'
+              : 'text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-950/30'
+          }`}
+          data-tip={isFutureTask ? "Pomodoro only available for today's tasks" : "Start Pomodoro"}
+          aria-label={isFutureTask ? "Pomodoro only available for today's tasks" : "Start Pomodoro"}
+        >
+          <Timer size={iconSize} />
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={() => onDeleteTask(t)}
+        className={`${actionBtn} text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30`}
+        data-tip="Delete"
+        aria-label="Delete"
+      >
+        <Trash size={iconSize} />
+      </button>
+    </div>
+  ) : null;
 
   return (
     <motion.div
@@ -153,12 +191,12 @@ function TaskCard({ t, onDragStartTask, onToggleDone, onOpenEditModal, onDeleteT
       onDragStart={(e) => !t.isRecurringInstance && onDragStartTask(e, t)}
       data-tip={`${title}${notes ? "\n" + notes : ""}${isPomodoroRunning ? `\n🍅 Pomodoro in progress - ${formatTime(pomodoroRunningState.timeLeft)}` : ""}`}
     >
-      <div className={`flex items-start ${hideActions ? 'gap-1' : 'gap-1.5'}`}>
+      <div className={`flex ${isMinified ? 'items-center' : 'items-start'} ${hideActions || isMinified ? 'gap-1' : 'gap-1.5'}`}>
         <button
           type="button"
           onClick={() => onToggleDone(t)}
           disabled={isFutureTask}
-          className={`-ml-0.5 mt-0.5 shrink-0 inline-flex items-center justify-center ${checkHit} touch-manipulation`}
+          className={`${isMinified ? '' : '-ml-0.5 mt-0.5 '}shrink-0 inline-flex items-center justify-center ${checkHit} touch-manipulation`}
           data-tip={isDone ? "Undo" : isFutureTask ? "Cannot mark future tasks complete" : "Mark done"}
           aria-label={isDone ? "Undo" : isFutureTask ? "Cannot mark future tasks complete" : "Mark done"}
         >
@@ -171,15 +209,15 @@ function TaskCard({ t, onDragStartTask, onToggleDone, onOpenEditModal, onDeleteT
                 : 'border-slate-300 dark:border-slate-600 text-transparent'
             }`}
           >
-            {isDone && <Check size={hideActions ? 9 : 11} strokeWidth={3} />}
+            {isDone && <Check size={hideActions || isMinified ? 9 : 11} strokeWidth={3} />}
           </span>
         </button>
 
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <div className={`min-w-0 flex-1 font-medium leading-snug ${titleCls} ${isDone ? "line-through text-slate-400 dark:text-slate-500" : "text-slate-900 dark:text-slate-100"} flex items-start gap-1.5`}>
+          <div className="flex items-center gap-1.5">
+            <div className={`min-w-0 flex-1 font-medium ${isMinified ? 'leading-tight' : 'leading-snug'} ${titleCls} ${isDone ? "line-through text-slate-400 dark:text-slate-500" : "text-slate-900 dark:text-slate-100"} flex items-center gap-1.5`}>
               {t.isRecurringInstance && (
-                <span className="inline-flex items-center justify-center text-purple-600 dark:text-purple-400 shrink-0 mt-0.5" data-tip={`${recurrenceInfo || "Recurring Task"} - Cannot be moved`}>
+                <span className="inline-flex items-center justify-center text-purple-600 dark:text-purple-400 shrink-0" data-tip={`${recurrenceInfo || "Recurring Task"} - Cannot be moved`}>
                   {recurrenceIcon || <RefreshCcw size={12} />}
                 </span>
               )}
@@ -197,6 +235,7 @@ function TaskCard({ t, onDragStartTask, onToggleDone, onOpenEditModal, onDeleteT
                 </span>
               </span>
             )}
+            {inlineMinifiedActions && primaryActions}
           </div>
 
           {t.isRecurringInstance && recurrenceInfo && !isMinified && (
@@ -366,14 +405,14 @@ function TaskCard({ t, onDragStartTask, onToggleDone, onOpenEditModal, onDeleteT
             )}
           </AnimatePresence>
 
-          {!hideActions && (
-            <div className="mt-1 flex items-center gap-1">
+          {!hideActions && (!inlineMinifiedActions || hasSubtasks || !hideSubtaskButton) && (
+            <div className={`${inlineMinifiedActions ? 'mt-0.5' : 'mt-1'} flex items-center gap-1`}>
               <div className="flex items-center gap-0.5 min-w-0 flex-1">
                 {hasSubtasks && (
                   <button
                     type="button"
                     onClick={() => setExpanded((v) => !v)}
-                    className="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 h-8 px-1 -ml-1 rounded-md touch-manipulation"
+                    className={`inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 ${isMinified ? 'h-6' : 'h-8'} px-1 -ml-1 rounded-md touch-manipulation`}
                     aria-expanded={expanded}
                   >
                     {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
@@ -384,50 +423,14 @@ function TaskCard({ t, onDragStartTask, onToggleDone, onOpenEditModal, onDeleteT
                   <button
                     type="button"
                     onClick={onClickAddSubtask}
-                    className="inline-flex items-center gap-0.5 text-[11px] text-indigo-600 dark:text-indigo-400 h-8 px-1 rounded-md touch-manipulation"
+                    className={`inline-flex items-center gap-0.5 text-[11px] text-indigo-600 dark:text-indigo-400 ${isMinified ? 'h-6' : 'h-8'} px-1 rounded-md touch-manipulation`}
                   >
                     <Plus size={12} />
                     <span>Subtask</span>
                   </button>
                 )}
               </div>
-
-              <div className="flex items-center shrink-0 -mr-1.5">
-                <button
-                  type="button"
-                  onClick={() => onOpenEditModal(t)}
-                  className={`${actionBtn} text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/30`}
-                  data-tip="Edit"
-                  aria-label="Edit"
-                >
-                  <Pencil size={iconSize} />
-                </button>
-                {onStartPomodoro && !isDone && (
-                  <button
-                    type="button"
-                    onClick={() => onStartPomodoro(t)}
-                    disabled={isFutureTask}
-                    className={`${actionBtn} ${
-                      isFutureTask
-                        ? 'text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-50'
-                        : 'text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-950/30'
-                    }`}
-                    data-tip={isFutureTask ? "Pomodoro only available for today's tasks" : "Start Pomodoro"}
-                    aria-label={isFutureTask ? "Pomodoro only available for today's tasks" : "Start Pomodoro"}
-                  >
-                    <Timer size={iconSize} />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => onDeleteTask(t)}
-                  className={`${actionBtn} text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30`}
-                  data-tip="Delete"
-                  aria-label="Delete"
-                >
-                  <Trash size={iconSize} />
-                </button>
-              </div>
+              {!inlineMinifiedActions && primaryActions}
             </div>
           )}
         </div>
