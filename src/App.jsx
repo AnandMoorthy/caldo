@@ -3438,49 +3438,49 @@ export default function App() {
         </div>
       )}
       
-      {/* Mobile Bottom Navigation — hide while full-screen drawers are open so save footers stay reachable.
+      {/* Mobile Bottom Navigation — floating island; hide while full-screen drawers are open so save footers stay reachable.
           Drawers live inside a z-10 stacking context, so the z-50 nav would otherwise cover them. */}
       {(snippetsDrawerOpen || showNotes || journalDrawerOpen || showAdd || showEdit || showMissed) ? null : (
       <nav
-        className="fixed bottom-0 left-0 right-0 z-50 sm:hidden border-t border-zinc-200 dark:border-zinc-800 safe-pb shadow-[0_-4px_20px_rgba(0,0,0,0.06)] dark:shadow-[0_-4px_20px_rgba(0,0,0,0.35)]"
-        style={{ backgroundColor: 'var(--chrome-bg, #ffffff)' }}
+        className="fixed bottom-0 left-0 right-0 z-50 sm:hidden pointer-events-none safe-pb"
+        aria-label="Primary"
       >
-        <div className="max-w-7xl mx-auto px-2 py-2" style={{ backgroundColor: 'var(--chrome-bg, #ffffff)' }}>
-          <div className="flex items-center justify-around gap-1">
-            {[
-              { id: 'home', label: 'Home', Icon: Home },
-              { id: 'tasks', label: 'Tasks', Icon: CheckSquare },
-              { id: 'notes', label: 'Notes', Icon: StickyNote },
-              { id: 'journal', label: 'Journal', Icon: BookOpenText },
-              { id: 'moments', label: 'Moments', Icon: Sparkles },
-              { id: 'habits', label: 'Habits', Icon: Target },
-            ].map(({ id, label, Icon }) => {
-              const active = activeTab === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => {
-                    setIconAnimation({ tab: id, key: Date.now() });
-                    setActiveTab(id);
-                  }}
-                  className={`relative flex flex-col items-center justify-center gap-1 flex-1 h-14 rounded-xl transition-all duration-200 touch-manipulation active:scale-95 ${
-                    active
-                      ? 'text-zinc-900 dark:text-zinc-50 bg-zinc-100 dark:bg-zinc-800 shadow-sm border border-zinc-200 dark:border-zinc-700'
-                      : 'text-zinc-500 dark:text-zinc-400 active:bg-zinc-100 dark:active:bg-zinc-900 border border-transparent'
-                  }`}
-                >
-                  <Icon
-                    size={20}
-                    strokeWidth={active ? 2.5 : 2}
-                    className={`transition-all duration-200 ${
-                      active ? 'text-zinc-900 dark:text-zinc-50' : 'text-zinc-500 dark:text-zinc-400'
-                    } ${iconAnimation.tab === id ? 'animate-[iconPulse_0.3s_ease-out]' : ''}`}
-                  />
-                  <span className={`text-[11px] font-semibold ${active ? 'text-zinc-900 dark:text-zinc-50' : 'text-zinc-500 dark:text-zinc-400'}`}>{label}</span>
-                </button>
-              );
-            })}
+        <div className="px-3 pb-2 pt-1">
+          <div className="pointer-events-auto mx-auto max-w-lg rounded-[1.35rem] border border-slate-200/80 dark:border-slate-700/80 bg-white/85 dark:bg-slate-900/85 backdrop-blur-xl shadow-[0_10px_40px_rgba(15,23,42,0.14)] dark:shadow-[0_10px_40px_rgba(0,0,0,0.45)] px-1.5 py-1.5">
+            <div className="flex items-center justify-around gap-0.5">
+              {[
+                { id: 'home', label: 'Home', Icon: Home },
+                { id: 'tasks', label: 'Tasks', Icon: CheckSquare },
+                { id: 'notes', label: 'Notes', Icon: StickyNote },
+                { id: 'journal', label: 'Journal', Icon: BookOpenText },
+                { id: 'moments', label: 'Moments', Icon: Sparkles },
+                { id: 'habits', label: 'Habits', Icon: Target },
+              ].map(({ id, label, Icon }) => {
+                const active = activeTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => {
+                      setIconAnimation({ tab: id, key: Date.now() });
+                      setActiveTab(id);
+                    }}
+                    className={`relative flex flex-col items-center justify-center gap-0.5 flex-1 min-w-0 h-12 rounded-2xl transition-all duration-200 touch-manipulation active:scale-95 ${
+                      active
+                        ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 shadow-sm'
+                        : 'text-slate-500 dark:text-slate-400 active:bg-slate-100/80 dark:active:bg-slate-800/80'
+                    }`}
+                  >
+                    <Icon
+                      size={18}
+                      strokeWidth={active ? 2.5 : 2}
+                      className={`transition-all duration-200 ${iconAnimation.tab === id ? 'animate-[iconPulse_0.3s_ease-out]' : ''}`}
+                    />
+                    <span className="text-[10px] font-semibold truncate max-w-full px-0.5">{label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       </nav>
