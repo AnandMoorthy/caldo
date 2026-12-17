@@ -37,6 +37,124 @@ function isException(dateKey, series) {
   return Array.isArray(series?.exceptions) && series.exceptions.includes(dateKey);
 }
 
+/** YYYY-MM-DD for a materialized occurrence, from the field the series uses. */
+export function occurrenceDateKeyForTask(task) {
+  const candidates = [task?.occurrenceDateKey, task?.due, task?.dateKey];
+  for (const value of candidates) {
+    if (typeof value !== 'string') continue;
+    const match = value.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (match) return match[1];
+  }
+  return null;
+}
+
+/** Series copy with `dateKey` skipped. Repeating the same date does not duplicate it. */
+export function withOccurrenceException(series, dateKey) {
+  if (!series || !dateKey) return series;
+  const exceptions = Array.isArray(series.exceptions) ? series.exceptions.slice() : [];
+  if (!exceptions.includes(dateKey)) exceptions.push(dateKey);
+  return { ...series, exceptions };
+}
+
+/**
+ * Keep occurrence deletions that are on the device but not in the cloud copy yet.
+ * Cloud still decides which series exist. A series object is reused when nothing changes.
+ */
+export function unionSeriesExceptions(localSeries, cloudSeries) {
+  const localById = new Map();
+  for (const series of Array.isArray(localSeries) ? localSeries : []) {
+    if (series?.id) localById.set(series.id, series);
+  }
+  return (Array.isArray(cloudSeries) ? cloudSeries : []).map((series) => {
+    const local = localById.get(series?.id);
+    const localExceptions = Array.isArray(local?.exceptions) ? local.exceptions : [];
+    const cloudExceptions = Array.isArray(series?.exceptions) ? series.exceptions : [];
+    if (!localExceptions.length) return series;
+    let changed = false;
+    const exceptions = cloudExceptions.slice();
+    for (const dateKey of localExceptions) {
+      if (typeof dateKey !== 'string' || exceptions.includes(dateKey)) continue;
+      exceptions.push(dateKey);
+      changed = true;
+    }
+    return changed ? { ...series, exceptions } : series;
+  });
+}
+
+export function isExcludedOccurrence(seriesList, task) {
+  if (!task?.isRecurringInstance || !task.seriesId) return false;
+  const series = (Array.isArray(seriesList) ? seriesList : []).find((s) => s && s.id === task.seriesId);
+  if (!series) return false;
+  const dateKey = occurrenceDateKeyForTask(task);
+  if (!dateKey) return false;
+  return isException(dateKey, series);
+}
+
+/**
+ * Drop excluded occurrences from a cloud day map.
+ * Empty days stay present so an authoritative merge can still clear that day.
+ */
+export function omitExcludedRecurringTasks(byDate, seriesList) {
+  const output = {};
+  for (const [dateKey, list] of Object.entries(byDate || {})) {
+    output[dateKey] = (Array.isArray(list) ? list : []).filter(
+      (task) => !isExcludedOccurrence(seriesList, task)
+    );
+  }
+  return output;
+}
+
+/**
+ * Merge one day's tasks with occurrences generated for that day.
+ * Instances of `seriesIds` that were not generated (deleted / excepted days)
+ * are removed. Completion on a still-generated instance is kept; series
+ * title, notes, priority, and subtasks come from the generated row.
+ * Pass a null/empty `seriesIds` to skip pruning.
+ */
+export function mergeDayWithRecurring(existingTasks, generatedTasks, seriesIds) {
+  const reconcile = !seriesIds
+    ? null
+    : (seriesIds instanceof Set ? seriesIds : new Set(seriesIds));
+  const generated = Array.isArray(generatedTasks) ? generatedTasks : [];
+  const generatedIds = new Set(generated.map((task) => task?.id).filter(Boolean));
+  const byId = new Map();
+
+  for (const task of existingTasks || []) {
+    if (!task?.id) continue;
+    const excluded =
+      reconcile &&
+      reconcile.size > 0 &&
+      task.isRecurringInstance &&
+      task.seriesId &&
+      reconcile.has(task.seriesId) &&
+      !generatedIds.has(task.id);
+    if (excluded) continue;
+    byId.set(task.id, task);
+  }
+
+  for (const generatedTask of generated) {
+    if (!generatedTask?.id) continue;
+    if (!byId.has(generatedTask.id)) {
+      byId.set(generatedTask.id, generatedTask);
+      continue;
+    }
+    const existing = byId.get(generatedTask.id);
+    if (generatedTask.isRecurringInstance) {
+      byId.set(generatedTask.id, {
+        ...existing,
+        title: generatedTask.title,
+        notes: generatedTask.notes,
+        priority: generatedTask.priority,
+        subtasks: generatedTask.subtasks,
+      });
+    } else {
+      byId.set(generatedTask.id, { ...generatedTask, ...existing });
+    }
+  }
+
+  return Array.from(byId.values());
+}
+
 export function generateOccurrences(series, rangeStart, rangeEnd) {
   const out = [];
   if (!series || !series.recurrence || !series.recurrence.frequency) return out;
