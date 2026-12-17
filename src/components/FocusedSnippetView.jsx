@@ -3,7 +3,6 @@ import { createSnippetRepository } from "../services/repositories/snippetReposit
 import { auth } from "../firebase";
 import RichTextEditor from "./RichTextEditor";
 import FocusedContentView from "./FocusedContentView.jsx";
-import SharedNoteBadge from "./SharedNoteBadge.jsx";
 import { loadSnippetsCache, saveSnippetsCache } from "../utils/storage";
 
 function upsertLocalSnippet(id, partial) {
@@ -38,7 +37,6 @@ export default function FocusedSnippetView({ id }) {
   const [saving, setSaving] = React.useState(false);
   const [hasUserModified, setHasUserModified] = React.useState(false);
   const [editing, setEditing] = React.useState(false);
-  const [isPublic, setIsPublic] = React.useState(false);
   const saveTimerRef = React.useRef(null);
   const [user, setUser] = React.useState(null);
   const [authReady, setAuthReady] = React.useState(false);
@@ -72,7 +70,6 @@ export default function FocusedSnippetView({ id }) {
           setError(null);
           setTitle(record.title || "Untitled note");
           setContent(String(record.content || ""));
-          setIsPublic(!!record.isPublic);
           setHasUserModified(false);
           return;
         }
@@ -84,7 +81,6 @@ export default function FocusedSnippetView({ id }) {
         setError(null);
         setTitle(local.title || "Untitled note");
         setContent(String(local.content || ""));
-        setIsPublic(!!local.isPublic);
         setHasUserModified(false);
       } catch (e) {
         if (!mounted) return;
@@ -142,7 +138,6 @@ export default function FocusedSnippetView({ id }) {
       user={user}
       headerTab={'notes'}
       headerTitle={'Note'}
-      headerBadge={isPublic ? <SharedNoteBadge /> : null}
       onClose={() => { try { localStorage.setItem('caldo_v2_active_tab', 'notes'); } catch {}; try { window.location.hash = ''; } catch {}; }}
       title={title}
       onChangeTitle={editing ? ((t) => { setTitle(t); setHasUserModified(true); }) : null}

@@ -5,7 +5,6 @@ export default function FocusedContentView({
   user,
   headerTab = 'notes',
   headerTitle = '',
-  headerBadge = null,
   onClose,
   // Title controls (optional)
   title = '',
@@ -48,10 +47,7 @@ export default function FocusedContentView({
       <div className="flex-1 min-h-0 w-full mt-4 sm:mt-6 flex flex-col">
         <div className="max-w-3xl mx-auto w-full flex-1 min-h-0 flex flex-col">
           <div className="mb-3 flex items-center justify-between shrink-0">
-            <div className="flex items-center gap-2 min-w-0 text-sm text-slate-500">
-              <span className="truncate">{headerTitle}</span>
-              {headerBadge}
-            </div>
+            <div className="text-sm text-slate-500">{headerTitle}</div>
             <button
               type="button"
               onClick={onClose}

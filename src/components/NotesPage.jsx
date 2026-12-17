@@ -8,7 +8,6 @@ import {
 } from "../utils/storage";
 import Masonry from "react-masonry-css";
 import { StickyNote, Pin, PinOff, Plus, Loader2, SquareArrowOutUpRight, LayoutGrid, List, Search, X } from "lucide-react";
-import SharedNoteBadge from "./SharedNoteBadge.jsx";
 import { format } from "date-fns";
 import StyledSnippetPreview from "./StyledSnippetPreview";
 import PageSectionHeader from "./PageSectionHeader.jsx";
@@ -107,10 +106,7 @@ function NoteGridCard({ note, onOpen, onTogglePin }) {
         <NoteActions note={note} onTogglePin={onTogglePin} />
       </div>
       <div className="mt-2 min-w-0 overflow-hidden text-sm">
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="font-medium truncate min-w-0">{note.title || "Untitled note"}</div>
-          {note.isPublic ? <SharedNoteBadge /> : null}
-        </div>
+        <div className="font-medium truncate">{note.title || "Untitled note"}</div>
         {note.content ? (
           <div className="mt-1 text-slate-600 dark:text-slate-400">
             <StyledSnippetPreview content={note.content} />
@@ -132,11 +128,8 @@ function NoteListRow({ note, onOpen, onTogglePin }) {
     >
       <div className="flex items-center gap-2 min-w-0">
         <StickyNote size={16} className="shrink-0 text-slate-400" />
-        <div className="min-w-0 flex-1 flex items-center gap-2">
-          <span className="min-w-0 font-medium text-sm truncate text-slate-900 dark:text-slate-100">
-            {note.title || "Untitled note"}
-          </span>
-          {note.isPublic ? <SharedNoteBadge /> : null}
+        <div className="min-w-0 flex-1 font-medium text-sm truncate text-slate-900 dark:text-slate-100">
+          {note.title || "Untitled note"}
         </div>
         <NoteActions note={note} onTogglePin={onTogglePin} showOpenInNewTab={false} />
       </div>

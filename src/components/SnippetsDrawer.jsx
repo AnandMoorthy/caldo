@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Trash2, Copy, Pin, PinOff, Loader2, Share2, ExternalLink, Pencil } from "lucide-react";
-import SharedNoteBadge from "./SharedNoteBadge.jsx";
 import RichTextEditor from "./RichTextEditor";
 import { generateId } from "../utils/uid";
 
@@ -488,10 +487,7 @@ export default function SnippetsDrawer({
           aria-label={type === 'note' ? 'Day notes panel' : 'Notes panel'}
         >
           <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="text-lg font-semibold text-slate-900 dark:text-slate-100 truncate">{headerTitle}</div>
-              {type === "snippet" && isPublic ? <SharedNoteBadge /> : null}
-            </div>
+            <div className="text-lg font-semibold text-slate-900 dark:text-slate-100">{headerTitle}</div>
             <div className="flex items-center gap-3">
               {/* Auto-save indicator */}
               {hasUserModified && (
@@ -574,11 +570,12 @@ export default function SnippetsDrawer({
                         ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-sm'
                         : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-slate-100 hover:shadow-sm'
                     }`}
-                    data-tip={showShare ? undefined : (isPublic ? "Shared note" : "Share note")}
-                    aria-label={isPublic ? "Shared note" : "Share note"}
+                    data-tip={showShare ? undefined : (isPublic ? "This note is shared" : "Share note")}
+                    aria-label={isPublic ? "Share note, currently shared" : "Share note"}
+                    aria-pressed={isPublic}
                   >
                     <Share2 size={14} />
-                    <span className="hidden sm:inline">{isPublic ? "Shared" : "Share"}</span>
+                    <span className="hidden sm:inline">Share</span>
                   </button>
                 )}
                 {type === 'snippet' && selectedId && selectedId !== '__new__' && (
