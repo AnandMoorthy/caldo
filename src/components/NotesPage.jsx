@@ -326,8 +326,7 @@ export default function NotesPage({ user, snippetRepo, onOpenSnippetEditor, onTo
   const switcherIdle = "bg-white dark:bg-slate-900";
 
   return (
-    <main className="grid grid-cols-1 gap-4 sm:gap-6">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow p-4 border border-transparent dark:border-slate-800">
+    <main>
         <PageSectionHeader
           eyebrow={filterMode === "pinned" ? "Pinned" : "All notes"}
           title="Notes"
@@ -420,7 +419,7 @@ export default function NotesPage({ user, snippetRepo, onOpenSnippetEditor, onTo
         {displayItems.length > 0 && (
           <div className="overflow-x-hidden min-w-0">
             {layoutMode === "list" ? (
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
                 {displayItems.map((note, idx) => (
                   <NoteListRow
                     key={`${note.id}_${idx}`}
@@ -454,7 +453,6 @@ export default function NotesPage({ user, snippetRepo, onOpenSnippetEditor, onTo
             <Loader2 size={16} className="animate-spin" /> Loading…
           </div>
         )}
-      </div>
     </main>
   );
 }
