@@ -48,7 +48,7 @@ import { createSnippetRepository } from "./services/repositories/snippetReposito
 import { createMomentRepository } from "./services/repositories/momentRepository";
 import { createJournalRepository } from "./services/repositories/journalRepository";
 import { createHabitRepository } from "./services/repositories/habitRepository";
-import { materializeSeries } from "./utils/recurrence";
+import { materializeSeries, mergeDayWithRecurring, occurrenceDateKeyForTask, omitExcludedRecurringTasks, unionSeriesExceptions, withOccurrenceException } from "./utils/recurrence";
 import { exportAllCaldoData } from "./utils/exportData";
 import { sortTasksForDay, withCompletionStamp } from "./utils/taskSort";
 import { mergeTasksMaps, mergeHabbits, mergeItemsById, localItemsNeedingUpload, itemUpdatedAtMs } from "./utils/syncMerge";
@@ -117,6 +117,8 @@ export default function App() {
   const refreshInFlightRef = useRef(false);
   const refreshCloudDataRef = useRef(async () => {});
   const [recurringSeries, setRecurringSeries] = useState(() => loadRecurringSeries());
+  const recurringSeriesRef = useRef(recurringSeries);
+  recurringSeriesRef.current = recurringSeries;
   const [recurringEnabled, setRecurringEnabled] = useState(true);
   const [pomodoroEnabled, setPomodoroEnabled] = useState(true);
   const [deleteAllTasksEnabled, setDeleteAllTasksEnabled] = useState(false);
@@ -400,12 +402,12 @@ export default function App() {
     };
   }, []);
 
-  // Load recurring series from localStorage on mount (only when not logged in)
+  // Keep localStorage aligned with in-memory series, including occurrence
+  // exceptions. A signed-in refresh reads this before cloud data returns, and a
+  // stale copy rebuilds a deleted occurrence.
   useEffect(() => {
-    if (!user) {
-      try { saveRecurringSeries(recurringSeries); } catch {}
-    }
-  }, [recurringSeries, user]);
+    try { saveRecurringSeries(recurringSeries); } catch {}
+  }, [recurringSeries]);
 
   // Build search index when tasks, snippets, journals, or moments change
   useEffect(() => {
@@ -707,7 +709,7 @@ export default function App() {
         setNotesCache(prev => new Map(prev).set(dk, n));
       });
       setTasksMap((prev) =>
-        mergeTasksMaps(prev, byDate, {
+        mergeTasksMaps(prev, withoutExcludedOccurrences(byDate), {
           authoritativeMonthKeys: new Set([monthKey]),
           pendingLocalIds: pendingLocalTaskIdsRef.current,
         })
@@ -750,7 +752,7 @@ export default function App() {
       // authoritative — that would clear sibling days that were not in this fetch
       // (month dots disappear; switching days makes tasks vanish and remount).
       setTasksMap((prev) =>
-        mergeTasksMaps(prev, { [dateKey]: cloudList }, {
+        mergeTasksMaps(prev, withoutExcludedOccurrences({ [dateKey]: cloudList }), {
           authoritativeDateKeys: new Set([dateKey]),
           pendingLocalIds: pendingLocalTaskIdsRef.current,
         })
@@ -838,7 +840,7 @@ export default function App() {
       }
       if (fetchedMonths.size) {
         setTasksMap((prev) =>
-          mergeTasksMaps(prev, combined, {
+          mergeTasksMaps(prev, withoutExcludedOccurrences(combined), {
             authoritativeMonthKeys: fetchedMonths,
             pendingLocalIds: pendingLocalTaskIdsRef.current,
           })
@@ -1040,7 +1042,7 @@ export default function App() {
           hasLoadedCloud.current = true;
           loadedMonthsRef.current.add(currentMonthKey);
           setTasksMap((prev) =>
-            mergeTasksMaps(prev, monthMap, {
+            mergeTasksMaps(prev, withoutExcludedOccurrences(monthMap), {
               authoritativeMonthKeys: new Set([currentMonthKey]),
               pendingLocalIds: pendingLocalTaskIdsRef.current,
             })
@@ -1088,13 +1090,21 @@ export default function App() {
             setDeleteAllTasksEnabled(false);
           }
 
-          // Load recurring series from cloud '/users/{uid}/meta/recurringTasks' collection
+          // Load recurring series from cloud '/users/{uid}/meta/recurringTasks' collection.
+          // Keep local occurrence exceptions the cloud write has not caught up with,
+          // or a refresh brings a just-deleted occurrence back.
           try {
             const cloudRecurringSeries = await taskRepoRef.current.loadRecurringSeries();
-            // Database is source of truth - replace local with cloud data
-            setRecurringSeries(cloudRecurringSeries);
-            // Also save to local storage for offline access
-            try { saveRecurringSeries(cloudRecurringSeries); } catch {}
+            const mergedSeries = unionSeriesExceptions(recurringSeriesRef.current, cloudRecurringSeries);
+            recurringSeriesRef.current = mergedSeries;
+            setRecurringSeries(mergedSeries);
+            try { saveRecurringSeries(mergedSeries); } catch {}
+            mergedSeries.forEach((series, index) => {
+              if (series === cloudRecurringSeries[index]) return;
+              taskRepoRef.current.saveRecurringSeries(series).catch((saveErr) => {
+                console.error('Failed to save updated recurring series to cloud', saveErr);
+              });
+            });
           } catch (err) {
             console.error('Failed to load recurring series from cloud', err);
             // Fallback to local storage if cloud load fails
@@ -1322,35 +1332,33 @@ export default function App() {
     return { start, end };
   }
 
-  function mergeWithRecurringInstances(baseMap, recMap) {
+  function withoutExcludedOccurrences(byDate) {
+    return omitExcludedRecurringTasks(byDate, recurringSeriesRef.current);
+  }
+
+  function mergeWithRecurringInstances(baseMap, recMap, options = {}) {
     const output = { ...baseMap };
-    for (const [dateKey, recList] of Object.entries(recMap || {})) {
+    const seriesIds = options.seriesIds
+      ? (options.seriesIds instanceof Set ? options.seriesIds : new Set(options.seriesIds))
+      : null;
+    const dates = new Set(Object.keys(recMap || {}));
+    if (seriesIds && seriesIds.size && options.rangeStart && options.rangeEnd) {
+      const startKey = format(startOfDay(options.rangeStart), 'yyyy-MM-dd');
+      const endKey = format(startOfDay(options.rangeEnd), 'yyyy-MM-dd');
+      for (const dateKey of Object.keys(output)) {
+        if (dateKey < startKey || dateKey > endKey) continue;
+        const list = output[dateKey] || [];
+        const hasSeriesInstance = list.some((task) =>
+          task && task.isRecurringInstance && task.seriesId && seriesIds.has(task.seriesId)
+        );
+        if (hasSeriesInstance) dates.add(dateKey);
+      }
+    }
+    for (const dateKey of dates) {
       const prevList = output[dateKey] || [];
       const { taskList, noteItem } = splitDayList(prevList);
-      const byId = new Map(taskList.map((t) => [t.id, t]));
-      
-      // For recurring instances, prefer the materialized version to ensure series updates are reflected
-      for (const rt of recList) {
-        if (byId.has(rt.id)) {
-          const existing = byId.get(rt.id);
-          // If this is a recurring instance, prefer the materialized version for series properties
-          if (rt.isRecurringInstance) {
-            byId.set(rt.id, { 
-              ...existing,           // Keep existing overrides and completion status
-              title: rt.title,       // But use series title
-              notes: rt.notes,       // And series notes
-              priority: rt.priority, // And series priority
-              subtasks: rt.subtasks, // And series subtasks
-            });
-          } else {
-            // For non-recurring, keep existing as source of truth
-            byId.set(rt.id, { ...rt, ...existing });
-          }
-        } else {
-          byId.set(rt.id, rt);
-        }
-      }
-      const mergedTasks = sortTasksForDay(Array.from(byId.values()));
+      const generated = (recMap && recMap[dateKey]) || [];
+      const mergedTasks = sortTasksForDay(mergeDayWithRecurring(taskList, generated, seriesIds));
       const full = mergeDayList(mergedTasks, noteItem);
       if (full.length) output[dateKey] = full; else delete output[dateKey];
     }
@@ -1362,7 +1370,11 @@ export default function App() {
     try {
       const { start, end } = getMaterializationWindow();
       const recMap = materializeSeries(recurringSeries, start, end);
-      setTasksMap((prev) => mergeWithRecurringInstances(prev, recMap));
+      setTasksMap((prev) => mergeWithRecurringInstances(prev, recMap, {
+        seriesIds: recurringSeries.map((series) => series.id),
+        rangeStart: start,
+        rangeEnd: end,
+      }));
     } catch (e) {
       console.error('Failed to materialize recurring series', e);
     }
@@ -1627,7 +1639,11 @@ export default function App() {
       try {
         const { start, end } = getMaterializationWindow();
         const recMap = materializeSeries([series], start, end);
-        setTasksMap((prev) => mergeWithRecurringInstances(prev, recMap));
+        setTasksMap((prev) => mergeWithRecurringInstances(prev, recMap, {
+          seriesIds: [series.id],
+          rangeStart: start,
+          rangeEnd: end,
+        }));
       } catch {}
       if (options?.addAnother) {
         setForm({ title: "", notes: "", priority: "medium", subtasks: [], recurrence: { frequency: 'none', interval: 1 } });
@@ -1966,22 +1982,44 @@ export default function App() {
     if (!payload) return;
     const task = payload.task;
     if (payload.type === 'delete') {
-      // Only this occurrence: add exception and remove from local day
-      setRecurringSeries((prev) => prev.map((s) => {
-        if (s.id !== task.seriesId) return s;
-        const ex = Array.isArray(s.exceptions) ? s.exceptions.slice() : [];
-        if (!ex.includes(task.due)) ex.push(task.due);
-        return { ...s, exceptions: ex };
-      }));
+      // Instances are rebuilt from the series on refresh. Record the date on
+      // the series (local and cloud) or this occurrence comes back.
+      const dateKey = occurrenceDateKeyForTask(task);
+      setRecurringSeries((prev) => {
+        if (!dateKey) return prev;
+        const next = prev.map((s) => (
+          s.id === task.seriesId ? withOccurrenceException(s, dateKey) : s
+        ));
+        recurringSeriesRef.current = next;
+        try { saveRecurringSeries(next); } catch {}
+        const updated = next.find((s) => s.id === task.seriesId);
+        if (updated && user && taskRepoRef.current) {
+          taskRepoRef.current.saveRecurringSeries(updated).catch((err) => {
+            console.error('Failed to save updated recurring series to cloud', err);
+          });
+        }
+        return next;
+      });
+      if (user && taskRepoRef.current && task?.id) {
+        pendingLocalTaskIdsRef.current.delete(task.id);
+        taskRepoRef.current.deleteTask(task.id).catch((err) => {
+          console.error('Failed to delete recurring occurrence from cloud', err);
+        });
+      }
       // Remove this instance from local state
       setTasksMap((prev) => {
-        const prevList = prev[task.due] || [];
-        const { taskList, noteItem } = splitDayList(prevList);
-        const list = taskList.filter((t) => t.id !== task.id);
-        const sorted = sortTasksForDay(list);
-        const full = mergeDayList(sorted, noteItem);
         const next = { ...prev };
-        if (full.length) next[task.due] = full; else delete next[task.due];
+        const buckets = new Set(
+          [task.due, dateKey].filter((key) => typeof key === 'string' && key)
+        );
+        for (const bucket of buckets) {
+          const prevList = next[bucket] || [];
+          const { taskList, noteItem } = splitDayList(prevList);
+          const list = taskList.filter((t) => t.id !== task.id);
+          const full = mergeDayList(sortTasksForDay(list), noteItem);
+          if (full.length) next[bucket] = full;
+          else delete next[bucket];
+        }
         return next;
       });
     } else if (payload.type === 'edit') {

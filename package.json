@@ -11,6 +11,7 @@
     "postbuild": "cp dist/index.html dist/404.html || copy dist/index.html dist/404.html",
     "preview": "vite preview",
     "test:sync": "node src/utils/syncMerge.test.js && node src/utils/localFirstCollections.test.js",
+    "test:recurrence": "node src/utils/recurrence.test.js",
     "test:overview": "node src/utils/periodOverview.test.js",
     "test:pomodoro": "node src/utils/pomodoroStats.test.js && node src/utils/pomodoroTimes.test.js"
   },
