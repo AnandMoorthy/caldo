@@ -434,10 +434,29 @@ export default function SnippetsDrawer({
         await repo.unpublishSnippet(ensureId);
         setIsPublic(false);
         setPublicSlug(null);
+        try {
+          onUpsertSnippet && onUpsertSnippet({
+            id: ensureId,
+            isPublic: false,
+            publicSlug: null,
+            allowWrite: false,
+          });
+        } catch {}
       } else {
         const { publicSlug: slug } = await repo.publishSnippet(ensureId);
         setIsPublic(true);
         setPublicSlug(slug);
+        try {
+          onUpsertSnippet && onUpsertSnippet({
+            id: ensureId,
+            title: (title || "Untitled note").trim(),
+            content: String(content || ""),
+            isPublic: true,
+            publicSlug: slug,
+            allowWrite: false,
+            pinned: !!pinned,
+          });
+        } catch {}
       }
     } catch (e) {
       console.error('Toggle public failed', e);
@@ -545,12 +564,15 @@ export default function SnippetsDrawer({
                     type="button"
                     onClick={() => setShowShare((v) => !v)}
                     className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-medium transition-all ${
-                      showShare
+                      isPublic
+                        ? 'bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 shadow-sm'
+                        : showShare
                         ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-sm'
                         : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-slate-100 hover:shadow-sm'
                     }`}
-                    data-tip={showShare ? undefined : "Share note"}
-                    aria-label="Share note"
+                    data-tip={showShare ? undefined : (isPublic ? "This note is shared" : "Share note")}
+                    aria-label={isPublic ? "Share note, currently shared" : "Share note"}
+                    aria-pressed={isPublic}
                   >
                     <Share2 size={14} />
                     <span className="hidden sm:inline">Share</span>
