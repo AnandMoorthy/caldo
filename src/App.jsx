@@ -52,6 +52,7 @@ import { materializeSeries, mergeDayWithRecurring, occurrenceDateKeyForTask, omi
 import { exportAllCaldoData } from "./utils/exportData";
 import { sortTasksForDay, withCompletionStamp } from "./utils/taskSort";
 import { mergeTasksMaps, mergeHabbits, mergeItemsById, localItemsNeedingUpload, itemUpdatedAtMs } from "./utils/syncMerge";
+import { foldPublicEdits } from "./utils/sharedNoteSync";
 
 const MOBILE_TABS = [
   { id: 'home', label: 'Home', Icon: Home },
@@ -137,6 +138,8 @@ export default function App() {
   // Skip one habits cloud write after applying a cloud fetch (avoids re-uploading deleted habits).
   const skipHabitsCloudSaveRef = useRef(false);
   const [snippetsCache, setSnippetsCache] = useState(() => loadSnippetsCache());
+  const snippetsCacheRef = useRef(snippetsCache);
+  snippetsCacheRef.current = snippetsCache;
   const [notesCache, setNotesCache] = useState(new Map()); // Cache for day notes
   const [momentsCache, setMomentsCache] = useState(() => loadMoments());
   const [journalsCache, setJournalsCache] = useState(() => loadJournals());
@@ -852,8 +855,10 @@ export default function App() {
         jobs.push(
           snippetRepoRef.current
             .listSnippets({ includeArchived: false, limit: 500 })
-            .then((items) => {
-              setSnippetsCache((prev) => mergeItemsById(prev, items));
+            .then(async (items) => {
+              const merged = mergeItemsById(snippetsCacheRef.current, items);
+              const overlaid = await snippetRepoRef.current.overlayPublicEdits(merged);
+              setSnippetsCache(overlaid);
             })
             .catch((err) => console.error('Failed to refresh snippets', err))
         );
@@ -933,6 +938,25 @@ export default function App() {
     userRef.current = user;
   }, [user]);
 
+  // Keep the owner's notes in step with edits made through a shared link.
+  useEffect(() => {
+    if (!user?.uid) return undefined;
+    const repo = createSnippetRepository(user.uid);
+    const unsub = repo.subscribeOwnerPublicEdits((edits) => {
+      setSnippetsCache((prev) => {
+        const folded = foldPublicEdits(prev, edits);
+        if (!folded.changed) return prev;
+        queueMicrotask(() => {
+          folded.adopted.forEach((item) => {
+            repo.applyPublicContent(item).catch((err) => console.error('Failed to store shared edit', err));
+          });
+        });
+        return folded.items;
+      });
+    });
+    return () => unsub();
+  }, [user?.uid]);
+
   // Refresh cloud data when the app returns from inactive/background.
   useEffect(() => {
     let wasHidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
@@ -977,7 +1001,9 @@ export default function App() {
             journalRepoRef.current.listJournals({ limit: 500 }).catch(() => []),
             momentRepoRef.current.fetchMoments({ limit: 500 }).catch(() => []),
           ]);
-          const mergedSnippets = mergeItemsById(localSnippets, cloudSnippets);
+          const mergedSnippets = await snippetRepoRef.current.overlayPublicEdits(
+            mergeItemsById(localSnippets, cloudSnippets)
+          );
           const mergedJournals = sortJournals(mergeItemsById(localJournals, cloudJournals));
           const mergedMoments = mergeItemsById(localMoments, cloudMoments);
           setSnippetsCache(mergedSnippets);

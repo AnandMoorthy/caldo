@@ -100,31 +100,14 @@ export default function RichTextEditor({ content, onChange, placeholder = "Start
     editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
   }, [editor]);
 
-  // Update editor content when content prop changes
+  // Apply external content without clobbering text the user is currently typing.
   React.useEffect(() => {
-    if (editor && isEditorReady) {
-      const currentContent = editor.getHTML();
-      console.log('RichTextEditor: Current editor content:', currentContent);
-      console.log('RichTextEditor: New content prop:', content);
-      console.log('RichTextEditor: Editor ready:', isEditorReady);
-      
-      // Normalize content for comparison (handle undefined/null)
-      const normalizedContent = content || '';
-      const normalizedCurrent = currentContent || '';
-      
-      if (normalizedContent !== normalizedCurrent) {
-        console.log('RichTextEditor: Content differs, updating editor');
-        // Use a small delay to ensure the editor is ready
-        setTimeout(() => {
-          if (editor && !editor.isDestroyed && isEditorReady) {
-            editor.commands.setContent(normalizedContent);
-          }
-        }, 50);
-      } else {
-        console.log('RichTextEditor: Content is the same, no update needed');
-      }
-    }
-  }, [editor, content, isEditorReady]);
+    if (!editor || !isEditorReady || editor.isDestroyed) return;
+    const next = content || '';
+    if (editor.getHTML() === next) return;
+    if (editor.isFocused && !readOnly) return;
+    editor.commands.setContent(next, { emitUpdate: false });
+  }, [editor, content, isEditorReady, readOnly]);
 
   if (!editor) {
     console.log('RichTextEditor: Editor not ready yet');

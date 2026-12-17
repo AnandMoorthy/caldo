@@ -4,6 +4,7 @@ import { auth } from "../firebase";
 import RichTextEditor from "./RichTextEditor";
 import FocusedContentView from "./FocusedContentView.jsx";
 import { loadSnippetsCache, saveSnippetsCache } from "../utils/storage";
+import { publicEditShouldReplace } from "../utils/sharedNoteSync";
 
 function upsertLocalSnippet(id, partial) {
   const list = loadSnippetsCache();
@@ -37,11 +38,18 @@ export default function FocusedSnippetView({ id }) {
   const [saving, setSaving] = React.useState(false);
   const [hasUserModified, setHasUserModified] = React.useState(false);
   const [editing, setEditing] = React.useState(false);
+  const [publicSlug, setPublicSlug] = React.useState(null);
   const saveTimerRef = React.useRef(null);
+  const hasUserModifiedRef = React.useRef(false);
+  const textRef = React.useRef({ title: "", content: "" });
   const [user, setUser] = React.useState(null);
   const [authReady, setAuthReady] = React.useState(false);
 
   const repoRef = React.useRef(null);
+
+  React.useEffect(() => {
+    hasUserModifiedRef.current = hasUserModified;
+  }, [hasUserModified]);
 
   React.useEffect(() => {
     const unsub = auth.onAuthStateChanged((u) => {
@@ -62,14 +70,21 @@ export default function FocusedSnippetView({ id }) {
           if (!repoRef.current) repoRef.current = createSnippetRepository(user.uid);
           const sn = await repoRef.current.getSnippet(String(id));
           if (!mounted) return;
-          const record = sn || local;
+          let record = sn || local;
+          if (record && repoRef.current?.resolveSnippet) {
+            try { record = await repoRef.current.resolveSnippet(record); } catch {}
+          }
           if (!record) {
             setError("Not found");
             return;
           }
+          const nextTitle = record.title || "Untitled note";
+          const nextContent = String(record.content || "");
+          textRef.current = { title: nextTitle, content: nextContent, updatedAt: record.updatedAt };
           setError(null);
-          setTitle(record.title || "Untitled note");
-          setContent(String(record.content || ""));
+          setTitle(nextTitle);
+          setContent(nextContent);
+          setPublicSlug(record.isPublic ? (record.publicSlug || null) : null);
           setHasUserModified(false);
           return;
         }
@@ -78,9 +93,13 @@ export default function FocusedSnippetView({ id }) {
           setError("Not found");
           return;
         }
+        const nextTitle = local.title || "Untitled note";
+        const nextContent = String(local.content || "");
+        textRef.current = { title: nextTitle, content: nextContent, updatedAt: local.updatedAt };
         setError(null);
-        setTitle(local.title || "Untitled note");
-        setContent(String(local.content || ""));
+        setTitle(nextTitle);
+        setContent(nextContent);
+        setPublicSlug(local.isPublic ? (local.publicSlug || null) : null);
         setHasUserModified(false);
       } catch (e) {
         if (!mounted) return;
@@ -91,6 +110,24 @@ export default function FocusedSnippetView({ id }) {
     })();
     return () => { mounted = false; };
   }, [id, user, authReady]);
+
+  React.useEffect(() => {
+    if (!publicSlug) return undefined;
+    const repo = repoRef.current || createSnippetRepository(user?.uid || "__public__");
+    return repo.watchPublicSnippet(publicSlug, (pub) => {
+      if (!pub || hasUserModifiedRef.current) return;
+      if (!publicEditShouldReplace(textRef.current, pub)) return;
+      const nextTitle = pub.title || "Untitled note";
+      const nextContent = String(pub.content || "");
+      textRef.current = { title: nextTitle, content: nextContent, updatedAt: pub.updatedAt };
+      setTitle(nextTitle);
+      setContent(nextContent);
+      upsertLocalSnippet(String(id), { title: nextTitle, content: nextContent, isPublic: true, publicSlug, updatedAt: pub.updatedAt });
+      if (user && repoRef.current?.applyPublicContent) {
+        repoRef.current.applyPublicContent({ id: String(id), title: nextTitle, content: nextContent }).catch(() => {});
+      }
+    });
+  }, [publicSlug, id, user]);
 
   // Debounced autosave when user modifies title/content
   React.useEffect(() => {
