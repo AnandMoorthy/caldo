@@ -37,12 +37,9 @@ export default function SnippetsDrawer({
   const [autoSavedId, setAutoSavedId] = useState(null); // Track if auto-save already created a snippet
   const [userHasInteracted, setUserHasInteracted] = useState(false); // Track if user has actually interacted with the editor
   const [isPublic, setIsPublic] = useState(false);
-  const [allowWrite, setAllowWrite] = useState(false);
   const [publicSlug, setPublicSlug] = useState(null);
-  const [editToken, setEditToken] = useState(null);
   const [shareSaving, setShareSaving] = useState(false);
   const [copiedView, setCopiedView] = useState(false);
-  const [copiedEdit, setCopiedEdit] = useState(false);
   const [showShare, setShowShare] = useState(false);
   const [editing, setEditing] = useState(
     () => !(type === 'snippet' && snippetId && snippetId !== '__new__')
@@ -109,9 +106,7 @@ export default function SnippetsDrawer({
           setContent('');
           setPinned(false);
           setIsPublic(false);
-          setAllowWrite(false);
           setPublicSlug(null);
-          setEditToken(null);
           setOriginalTitle(defaultTitle);
           setOriginalContent('');
           setHasUserModified(false);
@@ -147,9 +142,12 @@ export default function SnippetsDrawer({
           setContent(sn?.content || '');
           setPinned(!!sn?.pinned);
           setIsPublic(!!sn?.isPublic);
-          setAllowWrite(!!sn?.allowWrite);
           setPublicSlug(sn?.publicSlug || null);
-          setEditToken(sn?.editToken || null);
+          if (sn?.allowWrite && repo && user) {
+            repo.disablePublicWrite(snippetId).catch((err) => {
+              console.error('Failed to turn off shared editing', err);
+            });
+          }
           setOriginalTitle(sn?.title || '');
           setOriginalContent(sn?.content || '');
           setHasUserModified(false);
@@ -183,8 +181,8 @@ export default function SnippetsDrawer({
       lastCopiedAt: existing?.lastCopiedAt || null,
       isPublic: !!isPublic,
       publicSlug: publicSlug || null,
-      allowWrite: !!allowWrite,
-      editToken: editToken || null,
+      allowWrite: false,
+      editToken: existing?.editToken || null,
       createdAt: existing?.createdAt || now,
       updatedAt: now,
     };
@@ -448,41 +446,6 @@ export default function SnippetsDrawer({
     }
   }
 
-  async function onToggleAllowWrite() {
-    if (!repo || !user) {
-      alert('Sign in to enable shared editing.');
-      return;
-    }
-    try {
-      setShareSaving(true);
-      let ensureId = selectedId;
-      if (!ensureId || ensureId === '__new__') {
-        const created = await repo.createSnippet({ title: (title || 'Untitled note').trim(), content: String(content || '') });
-        ensureId = created?.id;
-        setSelectedId(ensureId);
-        setAutoSavedId(ensureId);
-      }
-      if (!isPublic) {
-        const { publicSlug: slug } = await repo.publishSnippet(ensureId);
-        setIsPublic(true);
-        setPublicSlug(slug);
-      }
-      if (allowWrite) {
-        await repo.disablePublicWrite(ensureId);
-        setAllowWrite(false);
-      } else {
-        const { publicSlug: slug, editToken: tok } = await repo.enablePublicWrite(ensureId);
-        setAllowWrite(true);
-        setPublicSlug(slug);
-        setEditToken(tok);
-      }
-    } catch (e) {
-      console.error('Toggle allow write failed', e);
-    } finally {
-      setShareSaving(false);
-    }
-  }
-
   const isExistingSnippet = type === 'snippet' && !!snippetId && snippetId !== '__new__';
   const previewing = isExistingSnippet && !editing;
 
@@ -619,10 +582,10 @@ export default function SnippetsDrawer({
                   </div>
                   <label className="flex items-center gap-2 text-sm text-slate-800 dark:text-slate-200 mb-2">
                     <input type="checkbox" checked={isPublic} onChange={onTogglePublic} disabled={shareSaving} />
-                    Make public (read-only)
+                    Share with a link
                   </label>
                   {isPublic && (
-                    <div className="mb-3 rounded-lg bg-slate-50 dark:bg-slate-800 p-2">
+                    <div className="rounded-lg bg-slate-50 dark:bg-slate-800 p-2">
                       <div className="text-[12px] text-slate-600 dark:text-slate-300 break-all">
                         {`${window.location.origin}${window.location.pathname}#/s/${publicSlug || ''}`}
                       </div>
@@ -637,32 +600,7 @@ export default function SnippetsDrawer({
                           }).catch(() => {});
                         }}
                       >
-                        {copiedView ? 'Copied!' : 'Copy view link'}
-                      </button>
-                    </div>
-                  )}
-                  <label className="flex items-center gap-2 text-sm text-slate-800 dark:text-slate-200">
-                    <input type="checkbox" checked={allowWrite} onChange={onToggleAllowWrite} disabled={shareSaving} />
-                    Allow edits via link
-                  </label>
-                  {isPublic && allowWrite && (
-                    <div className="mt-3 rounded-lg bg-slate-50 dark:bg-slate-800 p-2">
-                      <div className="text-[12px] text-slate-600 dark:text-slate-300 break-all">
-                        {`${window.location.origin}${window.location.pathname}#/s/${publicSlug || ''}${editToken ? `?t=${encodeURIComponent(editToken)}` : ''}`}
-                      </div>
-                      <button
-                        type="button"
-                        className="mt-2 px-2 py-1 text-[11px] rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
-                        onClick={() => {
-                          const params = editToken ? `?t=${encodeURIComponent(editToken)}` : '';
-                          const url = `${window.location.origin}${window.location.pathname}#/s/${publicSlug}${params}`;
-                          navigator.clipboard.writeText(url).then(() => {
-                            setCopiedEdit(true);
-                            setTimeout(() => setCopiedEdit(false), 1200);
-                          }).catch(() => {});
-                        }}
-                      >
-                        {copiedEdit ? 'Copied!' : 'Copy edit link'}
+                        {copiedView ? 'Copied!' : 'Copy link'}
                       </button>
                     </div>
                   )}

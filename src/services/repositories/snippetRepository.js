@@ -172,12 +172,12 @@ export class SnippetRepository {
       isPublic: true,
       publicSlug: slug,
       publicAt: firebase.firestore.FieldValue.serverTimestamp(),
-      allowWrite: !!data.allowWrite || false,
+      allowWrite: false,
       editToken: data.editToken || null,
       updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
     }, { merge: true });
 
-    // Create/Update mirror
+    // Create/Update mirror. Sharing is view-only.
     const mirror = {
       ownerUid,
       snippetId,
@@ -185,7 +185,7 @@ export class SnippetRepository {
       content: String(data.content || ''),
       createdAt: data.createdAt || firebase.firestore.FieldValue.serverTimestamp(),
       updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
-      allowWrite: !!data.allowWrite || false,
+      allowWrite: false,
       editToken: data.editToken || null,
       ownerName,
       ownerPhotoURL,
