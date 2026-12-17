@@ -5,6 +5,7 @@ import PageSectionHeader from "./PageSectionHeader.jsx";
 import { keyFor } from "../utils/date";
 import { formatReminderTime } from "../utils/journalReminder";
 import JournalReminderSettings from "./JournalReminderSettings.jsx";
+import { PAGE_CARD_CLASS } from "../constants";
 
 function formatJournalDate(dateKey) {
   try {
@@ -62,7 +63,7 @@ export default function JournalPage({
 
   return (
     <main className="grid grid-cols-1 gap-4 sm:gap-6">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow p-4 border border-transparent dark:border-slate-800">
+      <div className={PAGE_CARD_CLASS}>
         <PageSectionHeader
           eyebrow={items.length === 1 ? "1 entry" : `${items.length} entries`}
           title="Journal"

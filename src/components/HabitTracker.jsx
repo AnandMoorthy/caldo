@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { addDays, format } from "date-fns";
 import { CheckCircle2, Circle, Plus, Trash2 } from "lucide-react";
 import PageSectionHeader from "./PageSectionHeader.jsx";
+import { PAGE_CARD_CLASS } from "../constants";
 
 const NEW_BUTTON_CLASS =
   "shrink-0 inline-flex items-center justify-center gap-1 h-9 px-3 text-xs rounded-lg bg-indigo-600 text-white hover:bg-indigo-500 disabled:opacity-60 touch-manipulation";
@@ -68,7 +69,7 @@ export default function HabitTracker({ habits = [], onAddHabit, onToggleHabitFor
 
   return (
     <main className="grid grid-cols-1 gap-4 sm:gap-6">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow p-4 border border-transparent dark:border-slate-800">
+      <div className={PAGE_CARD_CLASS}>
         <PageSectionHeader
           eyebrow={`${completionSummary.completed}/${completionSummary.total} today`}
           title="Habits"

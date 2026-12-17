@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
 import { startOfYear, addMonths, startOfMonth, endOfMonth, startOfWeek, endOfWeek, addDays, isSameMonth, format, isAfter, startOfDay } from "date-fns";
 import { ChevronLeft, ChevronRight, Calendar, List, CheckCircle, FileText, StickyNote } from "lucide-react";
+import { PAGE_CARD_CLASS } from "../constants";
 
 export default function YearView({
   anchorDate,
@@ -78,7 +79,7 @@ export default function YearView({
   }
 
   return (
-    <section className="bg-white dark:bg-slate-900 rounded-2xl shadow p-4 border border-transparent dark:border-slate-800">
+    <section className={PAGE_CARD_CLASS}>
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <button onClick={onPrevYear} className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800" aria-label="Previous year" data-tip="Previous year"><ChevronLeft size={16} /></button>

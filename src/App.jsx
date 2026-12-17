@@ -41,7 +41,7 @@ import { generateId } from "./utils/uid";
 import { keyFor, monthKeyFromDate, monthKeyFromDateKey, getMonthMapFor } from "./utils/date";
 import { buildSearchIndex, searchTasks } from "./utils/search.js";
 import { getMotivationalMessageForCount } from "./utils/motivation.js";
-import { DRAG_MIME } from "./constants";
+import { DRAG_MIME, PAGE_CARD_CLASS } from "./constants";
 import { createTaskRepository } from "./services/repositories/taskRepository";
 import { createDayNoteRepository } from "./services/repositories/noteRepository";
 import { createSnippetRepository } from "./services/repositories/snippetRepository";
@@ -2931,7 +2931,7 @@ export default function App() {
               snippets={snippetsCache}
             />
 
-            <aside className="bg-white dark:bg-slate-900 rounded-2xl shadow p-4 border border-transparent dark:border-slate-800 flex flex-col md:min-h-0 md:h-full md:overflow-hidden">
+            <aside className={`${PAGE_CARD_CLASS} flex flex-col md:min-h-0 md:h-full md:overflow-hidden`}>
               <div className="flex items-center justify-between mb-4 shrink-0">
                 <div>
                   <div className="text-sm text-slate-500 dark:text-slate-400">Tasks for</div>

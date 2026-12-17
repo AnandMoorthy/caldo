@@ -3,6 +3,7 @@ import { Database, Palette } from "lucide-react";
 import PageSectionHeader from "../PageSectionHeader.jsx";
 import AppearanceSection from "./AppearanceSection.jsx";
 import DataSection from "./DataSection.jsx";
+import { PAGE_CARD_CLASS } from "../../constants";
 
 // Add a section here when a new settings group is ready.
 const SECTIONS = [
@@ -30,7 +31,7 @@ export default function SettingsPage({ onExportAllData }) {
 
   return (
     <main className="grid grid-cols-1 gap-4 sm:gap-6">
-      <div className="max-w-3xl bg-white dark:bg-slate-900 rounded-2xl shadow p-4 border border-transparent dark:border-slate-800">
+      <div className={`max-w-3xl ${PAGE_CARD_CLASS}`}>
         <PageSectionHeader eyebrow={activeSection.title} title="Settings">
           <div
             className="mt-3 inline-flex w-full sm:w-auto rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden"

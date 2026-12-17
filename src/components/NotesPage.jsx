@@ -11,6 +11,7 @@ import { StickyNote, Pin, PinOff, Plus, Loader2, SquareArrowOutUpRight, LayoutGr
 import { format } from "date-fns";
 import StyledSnippetPreview from "./StyledSnippetPreview";
 import PageSectionHeader from "./PageSectionHeader.jsx";
+import { PAGE_CARD_CLASS } from "../constants";
 
 function readCachedNotes() {
   try {
@@ -327,6 +328,7 @@ export default function NotesPage({ user, snippetRepo, onOpenSnippetEditor, onTo
 
   return (
     <main>
+      <div className={PAGE_CARD_CLASS}>
         <PageSectionHeader
           eyebrow={filterMode === "pinned" ? "Pinned" : "All notes"}
           title="Notes"
@@ -453,6 +455,7 @@ export default function NotesPage({ user, snippetRepo, onOpenSnippetEditor, onTo
             <Loader2 size={16} className="animate-spin" /> Loading…
           </div>
         )}
+      </div>
     </main>
   );
 }

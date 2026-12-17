@@ -5,6 +5,7 @@ import { Plus, StickyNote, List, Grip, Minimize2, ChevronLeft, ChevronRight, Cal
 import TaskList from "./TaskList.jsx";
 import { getMotivationalMessageForCount } from "../utils/motivation.js";
 import { keyFor } from "../utils/date.js";
+import { PAGE_CARD_CLASS } from "../constants";
 
 export default function DayView({
   date,
@@ -137,7 +138,7 @@ export default function DayView({
 
   return (
     <section
-      className="bg-white dark:bg-slate-900 rounded-2xl shadow p-4 border border-transparent dark:border-slate-800 flex flex-col h-full min-h-0"
+      className={`${PAGE_CARD_CLASS} flex flex-col h-full min-h-0`}
       onTouchStart={isMobile ? onTouchStart : undefined}
       onTouchMove={isMobile ? onTouchMove : undefined}
       onTouchEnd={isMobile ? onTouchEnd : undefined}
