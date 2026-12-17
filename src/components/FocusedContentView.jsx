@@ -15,6 +15,7 @@ export default function FocusedContentView({
   saving = false,
   canSave = true,
   onSave,
+  onEdit = null,
 }) {
   return (
     <div className="h-dvh overflow-hidden flex flex-col bg-gradient-to-b from-slate-50 to-white dark:from-slate-950 dark:to-slate-900 px-4 sm:px-6 md:px-10 py-4 sm:py-6 md:py-8 safe-pt safe-pb font-sans text-slate-800 dark:text-slate-200">
@@ -65,19 +66,31 @@ export default function FocusedContentView({
                 className="w-full px-3 py-2 rounded bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
               />
             </div>
+          ) : title ? (
+            <h1 className="mb-3 shrink-0 text-xl font-semibold break-words">{title}</h1>
           ) : null}
           <div className="flex-1 min-h-0 rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
             {renderEditor ? renderEditor() : null}
           </div>
           <div className="mt-4 flex items-center justify-end gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={onSave}
-              disabled={saving || !canSave}
-              className={`px-4 py-2 rounded text-white ${saving ? 'bg-indigo-500' : canSave ? 'bg-indigo-600' : 'bg-indigo-400'}`}
-            >
-              {saving ? 'Saving…' : (canSave ? 'Save' : 'Saved')}
-            </button>
+            {typeof onEdit === 'function' ? (
+              <button
+                type="button"
+                onClick={onEdit}
+                className="px-4 py-2 rounded text-white bg-indigo-600 hover:bg-indigo-500"
+              >
+                Edit
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onSave}
+                disabled={saving || !canSave}
+                className={`px-4 py-2 rounded text-white ${saving ? 'bg-indigo-500' : canSave ? 'bg-indigo-600' : 'bg-indigo-400'}`}
+              >
+                {saving ? 'Saving…' : (canSave ? 'Save' : 'Saved')}
+              </button>
+            )}
           </div>
         </div>
       </div>

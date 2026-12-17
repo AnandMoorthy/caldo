@@ -36,6 +36,7 @@ export default function FocusedSnippetView({ id }) {
   const [content, setContent] = React.useState("");
   const [saving, setSaving] = React.useState(false);
   const [hasUserModified, setHasUserModified] = React.useState(false);
+  const [editing, setEditing] = React.useState(false);
   const saveTimerRef = React.useRef(null);
   const [user, setUser] = React.useState(null);
   const [authReady, setAuthReady] = React.useState(false);
@@ -139,18 +140,20 @@ export default function FocusedSnippetView({ id }) {
       headerTitle={'Note'}
       onClose={() => { try { localStorage.setItem('caldo_v2_active_tab', 'notes'); } catch {}; try { window.location.hash = ''; } catch {}; }}
       title={title}
-      onChangeTitle={(t) => { setTitle(t); setHasUserModified(true); }}
+      onChangeTitle={editing ? ((t) => { setTitle(t); setHasUserModified(true); }) : null}
       renderEditor={() => (
         <RichTextEditor
+          key={editing ? 'edit' : 'preview'}
           content={content}
           onChange={(v) => { setContent(v); setHasUserModified(true); }}
-          readOnly={false}
-          showToolbar={true}
+          readOnly={!editing}
+          showToolbar={editing}
           borderless={true}
         />
       )}
       saving={saving}
       canSave={hasUserModified}
+      onEdit={editing ? null : (() => setEditing(true))}
       onSave={async () => {
         if (!repoRef.current || saving) return;
         try {
