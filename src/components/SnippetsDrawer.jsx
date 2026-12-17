@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Trash2, Copy, Pin, PinOff, Loader2, Share2, ExternalLink } from "lucide-react";
+import { X, Trash2, Copy, Pin, PinOff, Loader2, Share2, ExternalLink, Pencil } from "lucide-react";
 import RichTextEditor from "./RichTextEditor";
 import { generateId } from "../utils/uid";
 
@@ -44,32 +44,11 @@ export default function SnippetsDrawer({
   const [copiedView, setCopiedView] = useState(false);
   const [copiedEdit, setCopiedEdit] = useState(false);
   const [showShare, setShowShare] = useState(false);
+  const [editing, setEditing] = useState(
+    () => !(type === 'snippet' && snippetId && snippetId !== '__new__')
+  );
   const shareBtnRef = useRef(null);
   const sharePanelRef = useRef(null);
-  const [shareStyle, setShareStyle] = useState({ top: 0, left: 0 });
-
-  useEffect(() => {
-    function positionShare() {
-      if (!showShare) return;
-      const btn = shareBtnRef.current;
-      if (!btn) return;
-      const rect = btn.getBoundingClientRect();
-      const gap = 8;
-      const panelWidth = Math.min(560, Math.floor(window.innerWidth * 0.9));
-      const left = Math.max(8, Math.min(rect.left, window.innerWidth - panelWidth - 8));
-      const top = Math.min(window.innerHeight - 8, rect.bottom + gap);
-      setShareStyle({ top, left });
-    }
-    positionShare();
-    const onScroll = () => positionShare();
-    const onResize = () => positionShare();
-    window.addEventListener('scroll', onScroll, true);
-    window.addEventListener('resize', onResize);
-    return () => {
-      window.removeEventListener('scroll', onScroll, true);
-      window.removeEventListener('resize', onResize);
-    };
-  }, [showShare]);
 
   useEffect(() => {
     function onDocClick(e) {
@@ -94,6 +73,18 @@ export default function SnippetsDrawer({
   useEffect(() => {
     localSnippetsRef.current = localSnippets;
   }, [localSnippets]);
+
+  // Existing notes open as a preview. New notes go straight to the editor.
+  const noteModeKey = `${open ? '1' : '0'}:${type}:${snippetId || ''}`;
+  const [appliedNoteModeKey, setAppliedNoteModeKey] = useState(noteModeKey);
+  if (noteModeKey !== appliedNoteModeKey) {
+    setAppliedNoteModeKey(noteModeKey);
+    if (open) {
+      const existingNote = type === 'snippet' && snippetId && snippetId !== '__new__';
+      setEditing(!existingNote);
+      setShowShare(false);
+    }
+  }
 
   // Consolidated effect to handle both selectedId changes and content loading
   useEffect(() => {
@@ -492,12 +483,15 @@ export default function SnippetsDrawer({
     }
   }
 
+  const isExistingSnippet = type === 'snippet' && !!snippetId && snippetId !== '__new__';
+  const previewing = isExistingSnippet && !editing;
+
   const headerTitle = useMemo(() => {
-    if (type === 'note') {
-      return 'Edit Day Note';
-    }
-    return selectedId && selectedId !== '__new__' ? 'Edit Note' : 'New Note';
-  }, [selectedId, type]);
+    if (type === 'note') return 'Edit Day Note';
+    if (previewing) return 'Note';
+    if (isExistingSnippet || (selectedId && selectedId !== '__new__')) return 'Edit Note';
+    return 'New Note';
+  }, [selectedId, type, editing, previewing, isExistingSnippet]);
 
   return (
     <AnimatePresence>
@@ -533,15 +527,21 @@ export default function SnippetsDrawer({
 
           <div className="p-4 flex-1 min-h-0 flex flex-col">
             {type === 'snippet' && (
-              <div className="flex items-center gap-2 mb-2">
-                <input
-                  type="text"
-                  value={title}
-                  onChange={(e) => updateTitle(e.target.value)}
-                  placeholder="Title"
-                  className="flex-1 px-3 py-2 rounded bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
-                />
-              </div>
+              previewing ? (
+                <h2 className="mb-2 text-lg font-semibold text-slate-900 dark:text-slate-100 break-words">
+                  {title || 'Untitled note'}
+                </h2>
+              ) : (
+                <div className="flex items-center gap-2 mb-2">
+                  <input
+                    type="text"
+                    value={title}
+                    onChange={(e) => updateTitle(e.target.value)}
+                    placeholder="Title"
+                    className="flex-1 px-3 py-2 rounded bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                  />
+                </div>
+              )
             )}
             {type === 'note' && (
               <div className="mb-2">
@@ -586,7 +586,7 @@ export default function SnippetsDrawer({
                         ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-sm'
                         : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-slate-100 hover:shadow-sm'
                     }`}
-                    data-tip="Share note"
+                    data-tip={showShare ? undefined : "Share note"}
                     aria-label="Share note"
                   >
                     <Share2 size={14} />
@@ -609,24 +609,26 @@ export default function SnippetsDrawer({
               </div>
 
               {type === 'snippet' && showShare && (
-                <div ref={sharePanelRef} style={{ position: 'fixed', top: `${shareStyle.top}px`, left: `${shareStyle.left}px`, width: 'min(560px, 90vw)' }} className="z-[75] p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl">
+                <div
+                  ref={sharePanelRef}
+                  className="absolute left-0 top-full z-[80] mt-2 w-full max-w-md max-h-[min(24rem,70dvh)] overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg p-3"
+                >
                   <div className="text-xs font-medium text-slate-600 dark:text-slate-300 mb-2 flex items-center gap-2">
                     <span>Share note</span>
                     {shareSaving && <Loader2 size={14} className="animate-spin text-slate-500" />}
                   </div>
-                  <div className="flex items-center gap-2 mb-2">
-                    <label className="inline-flex items-center gap-2 text-sm">
-                      <input type="checkbox" checked={isPublic} onChange={onTogglePublic} disabled={shareSaving} /> Make public (read-only)
-                    </label>
-                  </div>
+                  <label className="flex items-center gap-2 text-sm text-slate-800 dark:text-slate-200 mb-2">
+                    <input type="checkbox" checked={isPublic} onChange={onTogglePublic} disabled={shareSaving} />
+                    Make public (read-only)
+                  </label>
                   {isPublic && (
-                    <div className="flex items-center gap-2 mb-2">
-                      <div className="text-[12px] text-slate-600 dark:text-slate-300 truncate">
+                    <div className="mb-3 rounded-lg bg-slate-50 dark:bg-slate-800 p-2">
+                      <div className="text-[12px] text-slate-600 dark:text-slate-300 break-all">
                         {`${window.location.origin}${window.location.pathname}#/s/${publicSlug || ''}`}
                       </div>
                       <button
                         type="button"
-                        className="ml-auto px-2 py-0.5 text-[11px] rounded-lg bg-slate-100 dark:bg-slate-800"
+                        className="mt-2 px-2 py-1 text-[11px] rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
                         onClick={() => {
                           const url = `${window.location.origin}${window.location.pathname}#/s/${publicSlug}`;
                           navigator.clipboard.writeText(url).then(() => {
@@ -639,19 +641,18 @@ export default function SnippetsDrawer({
                       </button>
                     </div>
                   )}
-                  <div className="flex items-center gap-2">
-                    <label className="inline-flex items-center gap-2 text-sm">
-                      <input type="checkbox" checked={allowWrite} onChange={onToggleAllowWrite} disabled={shareSaving} /> Allow edits via link
-                    </label>
-                  </div>
+                  <label className="flex items-center gap-2 text-sm text-slate-800 dark:text-slate-200">
+                    <input type="checkbox" checked={allowWrite} onChange={onToggleAllowWrite} disabled={shareSaving} />
+                    Allow edits via link
+                  </label>
                   {isPublic && allowWrite && (
-                    <div className="mt-2 flex items-center gap-2">
-                      <div className="text-[12px] text-slate-600 dark:text-slate-300 truncate">
+                    <div className="mt-3 rounded-lg bg-slate-50 dark:bg-slate-800 p-2">
+                      <div className="text-[12px] text-slate-600 dark:text-slate-300 break-all">
                         {`${window.location.origin}${window.location.pathname}#/s/${publicSlug || ''}${editToken ? `?t=${encodeURIComponent(editToken)}` : ''}`}
                       </div>
                       <button
                         type="button"
-                        className="ml-auto px-2 py-0.5 text-[11px] rounded-lg bg-slate-100 dark:bg-slate-800"
+                        className="mt-2 px-2 py-1 text-[11px] rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
                         onClick={() => {
                           const params = editToken ? `?t=${encodeURIComponent(editToken)}` : '';
                           const url = `${window.location.origin}${window.location.pathname}#/s/${publicSlug}${params}`;
@@ -675,10 +676,13 @@ export default function SnippetsDrawer({
                 </div>
               ) : (
                 <RichTextEditor
-                  key={`${type}-${selectedId || 'new'}`}
+                  key={`${type}-${selectedId || 'new'}-${editing ? 'edit' : 'preview'}`}
                   content={content}
                   onChange={updateContent}
-                  placeholder={type === 'note' ? "Start typing your day note…" : "Start typing your snippet…"}
+                  readOnly={!editing}
+                  showToolbar={editing}
+                  borderless={previewing}
+                  placeholder={previewing ? "" : (type === 'note' ? "Start typing your day note…" : "Start typing your note…")}
                 />
               )}
             </div>
@@ -707,16 +711,27 @@ export default function SnippetsDrawer({
               >
                 Close
               </button>
-              <motion.button
-                type="button"
-                onClick={onSave}
-                className={`px-4 py-2 text-sm rounded-lg text-white inline-flex items-center gap-2 ${saving ? 'bg-indigo-500' : 'bg-indigo-600 hover:bg-indigo-500'}`}
-                animate={saving ? { scale: [1, 0.98, 1], opacity: [1, 0.8, 1] } : {}}
-                transition={{ duration: 0.6, type: 'spring', stiffness: 250, damping: 20 }}
-                disabled={saving}
-              >
-                {saving ? 'Saving…' : 'Save'}
-              </motion.button>
+              {previewing ? (
+                <button
+                  type="button"
+                  onClick={() => setEditing(true)}
+                  className="px-4 py-2 text-sm rounded-lg text-white inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500"
+                >
+                  <Pencil size={14} />
+                  Edit
+                </button>
+              ) : (
+                <motion.button
+                  type="button"
+                  onClick={onSave}
+                  className={`px-4 py-2 text-sm rounded-lg text-white inline-flex items-center gap-2 ${saving ? 'bg-indigo-500' : 'bg-indigo-600 hover:bg-indigo-500'}`}
+                  animate={saving ? { scale: [1, 0.98, 1], opacity: [1, 0.8, 1] } : {}}
+                  transition={{ duration: 0.6, type: 'spring', stiffness: 250, damping: 20 }}
+                  disabled={saving}
+                >
+                  {saving ? 'Saving…' : 'Save'}
+                </motion.button>
+              )}
             </div>
           </div>
         </motion.aside>
