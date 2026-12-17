@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { X, Trash2, Copy, Pin, PinOff, Loader2, Share2, ExternalLink, Pencil } from "lucide-react";
 import RichTextEditor from "./RichTextEditor";
 import { generateId } from "../utils/uid";
+import { itemUpdatedAtMs } from "../utils/syncMerge";
 
 function findLocalSnippet(list, id) {
   if (!id || id === "__new__") return null;
@@ -49,6 +50,7 @@ export default function SnippetsDrawer({
   );
   const shareBtnRef = useRef(null);
   const sharePanelRef = useRef(null);
+  const viewedRevisionRef = useRef(0);
 
   useEffect(() => {
     function onDocClick(e) {
@@ -139,10 +141,13 @@ export default function SnippetsDrawer({
           }, 100);
         } else {
           let sn = findLocalSnippet(localSnippetsRef.current, snippetId);
-          if (!sn && repo && user) {
+          if (repo && typeof repo.resolveSnippet === 'function') {
+            try { sn = await repo.resolveSnippet(sn || { id: snippetId }); } catch {}
+          } else if (!sn && repo && user) {
             try { sn = await repo.getSnippet(snippetId); } catch {}
           }
           if (!mounted) return;
+          viewedRevisionRef.current = itemUpdatedAtMs(sn);
           setTitle(sn?.title || '');
           setContent(sn?.content || '');
           setPinned(!!sn?.pinned);
@@ -152,6 +157,9 @@ export default function SnippetsDrawer({
           setEditToken(sn?.editToken || null);
           setOriginalTitle(sn?.title || '');
           setOriginalContent(sn?.content || '');
+          if (sn?.id && (sn.title != null || sn.content != null || sn.createdAt)) {
+            try { onUpsertSnippet && onUpsertSnippet({ ...sn, id: sn.id }); } catch {}
+          }
           setHasUserModified(false);
           setIsInitialized(false);
           setUserHasInteracted(false);
@@ -166,7 +174,33 @@ export default function SnippetsDrawer({
       }
     })();
     return () => { mounted = false; };
-  }, [open, repo, user, snippetId, type]);
+  }, [open, repo, user, snippetId, type, onUpsertSnippet]);
+
+  // Pick up a shared edit that landed while this note is open.
+  useEffect(() => {
+    if (!open || type !== 'snippet' || hasUserModified) return;
+    const id = selectedId && selectedId !== '__new__' ? selectedId : null;
+    if (!id) return;
+    const sn = findLocalSnippet(localSnippets, id);
+    if (!sn) return;
+    const revision = itemUpdatedAtMs(sn);
+    if (revision < viewedRevisionRef.current) return;
+    const nextTitle = sn.title || '';
+    const nextContent = String(sn.content || '');
+    if (nextTitle === title && nextContent === String(content || '')) {
+      viewedRevisionRef.current = Math.max(viewedRevisionRef.current, revision);
+      return;
+    }
+    viewedRevisionRef.current = revision;
+    setTitle(nextTitle);
+    setContent(nextContent);
+    setOriginalTitle(nextTitle);
+    setOriginalContent(nextContent);
+    setIsPublic(!!sn.isPublic);
+    setAllowWrite(!!sn.allowWrite);
+    setPublicSlug(sn.publicSlug || null);
+    setEditToken(sn.editToken || null);
+  }, [localSnippets, open, type, selectedId, hasUserModified, title, content]);
 
   function buildSnippetPayload(id) {
     const now = new Date().toISOString();

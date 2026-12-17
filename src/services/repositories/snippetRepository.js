@@ -1,4 +1,5 @@
 import { db, firebase } from '../../firebase';
+import { foldPublicEdits, preferNewerNote, publicEditShouldReplace } from '../../utils/sharedNoteSync';
 
 export class SnippetRepository {
   constructor(userId) {
@@ -95,10 +96,17 @@ export class SnippetRepository {
     };
     const sanitized = Object.fromEntries(Object.entries(payload).filter(([, v]) => v !== undefined));
     await this.snippetsRef().doc(String(snippet.id)).set(sanitized, { merge: true });
+    try {
+      await this.writePublicMirror(snippet.id, { ...snippet, ...sanitized, ownerUid: this.userId });
+    } catch (err) {
+      console.error('Failed to update shared note', snippet.id, err);
+    }
     return { id: snippet.id, ...sanitized };
   }
 
   async updateSnippet(snippetId, partial) {
+    const touchesBody = Object.prototype.hasOwnProperty.call(partial || {}, 'title')
+      || Object.prototype.hasOwnProperty.call(partial || {}, 'content');
     const sanitized = { ...partial, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
     await this.snippetsRef().doc(snippetId).set(sanitized, { merge: true });
 
@@ -107,24 +115,154 @@ export class SnippetRepository {
       const snap = await this.snippetsRef().doc(snippetId).get();
       const data = snap.exists ? snap.data() : null;
       if (data && data.isPublic && data.publicSlug) {
-        const cu = firebase.auth && firebase.auth().currentUser;
-        const ownerName = cu?.displayName || data.ownerName || null;
-        const ownerPhotoURL = cu?.photoURL || data.ownerPhotoURL || null;
-        const mirror = {
-          ownerUid: data.ownerUid,
-          snippetId,
-          title: data.title,
-          content: data.content,
-          updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
-          createdAt: data.createdAt || firebase.firestore.FieldValue.serverTimestamp(),
-          allowWrite: !!data.allowWrite,
-          editToken: data.editToken || null,
-          ownerName,
-          ownerPhotoURL,
-        };
-        await this.publicSnippetsRef().doc(String(data.publicSlug)).set(mirror, { merge: true });
+        if (!touchesBody) {
+          const pub = await this.getPublicSnippet(data.publicSlug);
+          if (pub && publicEditShouldReplace(data, pub)) {
+            data.title = pub.title || data.title;
+            data.content = String(pub.content || '');
+            await this.applyPublicContent({ id: snippetId, title: data.title, content: data.content });
+          }
+        }
+        await this.writePublicMirror(snippetId, data);
       }
     } catch {}
+  }
+
+  async writePublicMirror(snippetId, data) {
+    if (!data?.isPublic || !data?.publicSlug) return;
+    const cu = firebase.auth && firebase.auth().currentUser;
+    const mirror = {
+      ownerUid: data.ownerUid || this.userId,
+      snippetId,
+      title: data.title || 'Untitled note',
+      content: String(data.content || ''),
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      allowWrite: !!data.allowWrite,
+      ownerName: cu?.displayName || data.ownerName || null,
+      ownerPhotoURL: cu?.photoURL || data.ownerPhotoURL || null,
+    };
+    if (data.editToken) mirror.editToken = data.editToken;
+    await this.publicSnippetsRef().doc(String(data.publicSlug)).set(mirror, { merge: true });
+  }
+
+  // Copy a newer shared edit into the owner's private note without writing the public doc again.
+  async applyPublicContent(snippet) {
+    if (!snippet?.id) return;
+    await this.snippetsRef().doc(String(snippet.id)).set({
+      title: snippet.title || 'Untitled note',
+      content: String(snippet.content || ''),
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+    }, { merge: true });
+  }
+
+  /**
+   * Save from an edit link. The public doc is the shared copy. The private note
+   * is updated too when the rules allow it (the owner, or a shared editor).
+   */
+  async saveSharedEdit({ slug, ownerUid, snippetId, editToken, title, content }) {
+    const nextTitle = (title || 'Untitled note').trim();
+    const nextContent = String(content || '');
+    await this.publicSnippetsRef().doc(String(slug)).set({
+      ownerUid,
+      snippetId,
+      allowWrite: true,
+      editToken: editToken || null,
+      title: nextTitle,
+      content: nextContent,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+    }, { merge: true });
+
+    if (!ownerUid || !snippetId) return { privateSaved: false };
+    try {
+      await db.collection('users').doc(String(ownerUid)).collection('snippets').doc(String(snippetId)).set({
+        title: nextTitle,
+        content: nextContent,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      }, { merge: true });
+      return { privateSaved: true };
+    } catch (err) {
+      console.warn('Shared edit saved publicly; owner note will catch up on next open', err);
+      return { privateSaved: false };
+    }
+  }
+
+  async overlayPublicEdits(snippets) {
+    let edits = [];
+    try {
+      const snap = await this.publicSnippetsRef().where('ownerUid', '==', this.userId).get();
+      edits = snap.docs.map((d) => ({ ...(d.data() || {}), publicSlug: d.id, snippetId: d.data()?.snippetId }));
+    } catch (err) {
+      console.error('Failed to read shared notes', err);
+      return Array.isArray(snippets) ? snippets : [];
+    }
+    const folded = foldPublicEdits(snippets, edits);
+    await Promise.all(folded.adopted.map((item) => this.applyPublicContent(item).catch((err) => {
+      console.error('Failed to store shared edit', item?.id, err);
+    })));
+    return folded.items;
+  }
+
+  subscribeOwnerPublicEdits(onEdits) {
+    return this.publicSnippetsRef().where('ownerUid', '==', this.userId).onSnapshot((snap) => {
+      const edits = snap.docs.map((d) => {
+        const data = d.data() || {};
+        return {
+          snippetId: data.snippetId,
+          title: data.title,
+          content: data.content,
+          updatedAt: data.updatedAt,
+          allowWrite: data.allowWrite,
+          editToken: data.editToken,
+          publicSlug: d.id,
+        };
+      });
+      onEdits(edits);
+    }, (err) => {
+      console.error('Shared note listener failed', err);
+    });
+  }
+
+  watchPublicSnippet(slug, onChange) {
+    if (!slug) return () => {};
+    return this.publicSnippetsRef().doc(String(slug)).onSnapshot((snap) => {
+      if (!snap.exists) {
+        onChange(null);
+        return;
+      }
+      onChange({ id: snap.id, publicSlug: snap.id, ...(snap.data() || {}) });
+    }, (err) => {
+      console.error('Shared note watch failed', err);
+      onChange(null);
+    });
+  }
+
+  async resolveSnippet(local) {
+    let current = local || null;
+    if (local?.id && this.userId && this.userId !== '__public__') {
+      try {
+        const cloud = await this.getSnippet(local.id);
+        current = preferNewerNote(current, cloud);
+      } catch {}
+    }
+    if (current?.isPublic && current.publicSlug) {
+      try {
+        const pub = await this.getPublicSnippet(current.publicSlug);
+        if (pub && publicEditShouldReplace(current, pub)) {
+          current = {
+            ...current,
+            title: pub.title || current.title,
+            content: String(pub.content || ''),
+            updatedAt: pub.updatedAt || current.updatedAt,
+          };
+          if (this.userId && this.userId !== '__public__') {
+            this.applyPublicContent(current).catch((err) => {
+              console.error('Failed to store shared edit', current?.id, err);
+            });
+          }
+        }
+      } catch {}
+    }
+    return current;
   }
 
   async deleteSnippet(snippetId) {

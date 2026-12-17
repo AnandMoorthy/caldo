@@ -2,7 +2,6 @@ import React from "react";
 import { Loader2 } from "lucide-react";
 import RichTextEditor from "./RichTextEditor";
 import { createSnippetRepository } from "../services/repositories/snippetRepository";
-import { auth, db, firebase } from "../firebase";
 
 export default function PublicSnippetView({ slug, token = null }) {
   const [loading, setLoading] = React.useState(true);
@@ -11,40 +10,74 @@ export default function PublicSnippetView({ slug, token = null }) {
   const [content, setContent] = React.useState("");
   const [title, setTitle] = React.useState("");
   const [saving, setSaving] = React.useState(false);
+  const [saveError, setSaveError] = React.useState(null);
   const [hasUserModified, setHasUserModified] = React.useState(false);
   const [isInitialized, setIsInitialized] = React.useState(false);
+  const hasUserModifiedRef = React.useRef(false);
+  const viewedRef = React.useRef({ title: "", content: "" });
 
   // No user context needed for public repo methods; use a dummy uid for constructor
   const repoRef = React.useRef(createSnippetRepository("__public__"));
 
   React.useEffect(() => {
-    let mounted = true;
-    (async () => {
-      setLoading(true);
-      try {
-        const d = await repoRef.current.getPublicSnippet(slug);
-        if (!mounted) return;
-        if (!d) {
-          setError("Not found");
-          setDoc(null);
-        } else {
-          setDoc(d);
-          setTitle(d.title || "Untitled note");
-          setContent(String(d.content || ""));
-          // Defer marking initialized to avoid treating initial state as user edit
-          setTimeout(() => { if (mounted) setIsInitialized(true); }, 100);
-        }
-      } catch (e) {
-        if (!mounted) return;
-        setError("Failed to load");
-      } finally {
-        if (mounted) setLoading(false);
+    hasUserModifiedRef.current = hasUserModified;
+  }, [hasUserModified]);
+
+  React.useEffect(() => {
+    setLoading(true);
+    setError(null);
+    setIsInitialized(false);
+    setHasUserModified(false);
+    hasUserModifiedRef.current = false;
+    let initTimer = 0;
+    const unsub = repoRef.current.watchPublicSnippet(slug, (d) => {
+      if (!d) {
+        setError("Not found");
+        setDoc(null);
+        setLoading(false);
+        return;
       }
-    })();
-    return () => { mounted = false; };
+      setDoc(d);
+      setError(null);
+      if (!hasUserModifiedRef.current) {
+        const nextTitle = d.title || "Untitled note";
+        const nextContent = String(d.content || "");
+        const seen = viewedRef.current;
+        if (seen.title !== nextTitle || seen.content !== nextContent) {
+          viewedRef.current = { title: nextTitle, content: nextContent, updatedAt: d.updatedAt };
+          setTitle(nextTitle);
+          setContent(nextContent);
+        }
+      }
+      setLoading(false);
+      window.clearTimeout(initTimer);
+      initTimer = window.setTimeout(() => setIsInitialized(true), 100);
+    });
+    return () => {
+      window.clearTimeout(initTimer);
+      unsub();
+    };
   }, [slug]);
 
   const canEdit = Boolean(doc?.allowWrite && token && token === doc?.editToken);
+
+  async function persistEdit() {
+    await repoRef.current.saveSharedEdit({
+      slug,
+      ownerUid: doc?.ownerUid,
+      snippetId: doc?.snippetId,
+      editToken: doc?.editToken,
+      title,
+      content,
+    });
+    viewedRef.current = {
+      title: (title || "Untitled note").trim(),
+      content: String(content || ""),
+      updatedAt: new Date().toISOString(),
+    };
+    setHasUserModified(false);
+    setSaveError(null);
+  }
 
   // Debounced auto-save similar to SnippetsDrawer
   React.useEffect(() => {
@@ -54,19 +87,10 @@ export default function PublicSnippetView({ slug, token = null }) {
     const handle = setTimeout(async () => {
       try {
         setSaving(true);
-        await repoRef.current.publicSnippetsRef().doc(String(slug)).set({
-          // Include immutable identity/permission fields to satisfy rules
-          ownerUid: doc?.ownerUid,
-          snippetId: doc?.snippetId,
-          allowWrite: true,
-          editToken: doc?.editToken,
-          // Editable fields
-          title: (title || "Untitled note").trim(),
-          content: String(content || ""),
-        }, { merge: true });
-        setHasUserModified(false);
+        await persistEdit();
       } catch (e) {
         console.error('Public auto-save failed', e);
+        setSaveError("Couldn't save these changes.");
       } finally {
         setSaving(false);
       }
@@ -78,28 +102,10 @@ export default function PublicSnippetView({ slug, token = null }) {
     if (!canEdit) return;
     try {
       setSaving(true);
-      await repoRef.current.publicSnippetsRef().doc(String(slug)).set({
-        ownerUid: doc?.ownerUid,
-        snippetId: doc?.snippetId,
-        allowWrite: true,
-        editToken: doc?.editToken,
-        title: (title || "Untitled note").trim(),
-        content: String(content || ""),
-      }, { merge: true });
-      // If the viewer is the owner, also sync the private snippet doc
-      try {
-        const u = auth.currentUser;
-        if (u && doc?.ownerUid && u.uid === doc.ownerUid && doc?.snippetId) {
-          await db.collection('users').doc(doc.ownerUid).collection('snippets').doc(doc.snippetId).set({
-            title: (title || "Untitled note").trim(),
-            content: String(content || ""),
-            updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
-          }, { merge: true });
-        }
-      } catch {}
-      setHasUserModified(false);
+      await persistEdit();
     } catch (e) {
       console.error("Failed to save public edit", e);
+      setSaveError("Couldn't save these changes.");
     } finally {
       setSaving(false);
     }
@@ -141,7 +147,12 @@ export default function PublicSnippetView({ slug, token = null }) {
               <input
                 className="w-full px-3 py-2 rounded bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
                 value={title}
-                onChange={(e) => { setTitle(e.target.value); setHasUserModified(true); }}
+                onChange={(e) => {
+                  if (!isInitialized) return;
+                  setTitle(e.target.value);
+                  setHasUserModified(true);
+                  setSaveError(null);
+                }}
                 placeholder="Title"
               />
             </div>
@@ -166,13 +177,21 @@ export default function PublicSnippetView({ slug, token = null }) {
         )}
         <div className="rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 min-h-[300px]">
           {canEdit ? (
-            <RichTextEditor content={content} onChange={(v) => { setContent(v); setHasUserModified(true); }} borderless={true} />
+            <RichTextEditor content={content} onChange={(v) => {
+              if (!isInitialized) return;
+              setContent(v);
+              setHasUserModified(true);
+              setSaveError(null);
+            }} borderless={true} />
           ) : (
             <RichTextEditor content={content} onChange={() => {}} readOnly={true} showToolbar={false} borderless={true} />
           )}
         </div>
         {canEdit ? (
           <div className="mt-4 flex items-center justify-end gap-3">
+            {saveError ? (
+              <div className="mr-auto text-xs text-rose-600 dark:text-rose-400">{saveError}</div>
+            ) : null}
             {saving || hasUserModified ? (
               <div className="inline-flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                 {saving ? <Loader2 size={14} className="animate-spin" /> : <div className="w-2 h-2 bg-amber-500 rounded-full animate-pulse"></div>}

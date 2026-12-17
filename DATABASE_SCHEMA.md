@@ -187,6 +187,8 @@ dayNotes.where('ownerUid','==',uid)
 
 ## Security rules
 
+The Firebase console is the live copy. Publishing the rules below is required for an edit link to save: a visitor who is not the owner is currently denied, so their changes never reach the shared note or the owner's notes. Merge this with the live rules rather than deleting matches that are not listed here (for example `habbits`).
+
 ```javascript
 rules_version = '2';
 service cloud.firestore {
@@ -223,17 +225,47 @@ service cloud.firestore {
       allow delete: if request.auth != null && request.auth.uid == userId;
     }
 
-    // Snippets
+    // Snippets (Notes). A public note can be read by its link.
+    // When allowWrite is on, the edit link may change title and content only.
     match /users/{userId}/snippets/{snippetId} {
-      allow read: if request.auth != null && request.auth.uid == userId;
+      allow get: if (request.auth != null && request.auth.uid == userId)
+                 || resource.data.isPublic == true;
+      allow list: if request.auth != null && request.auth.uid == userId;
       allow create: if request.auth != null
                     && request.auth.uid == userId
                     && request.resource.data.ownerUid == userId;
-      allow update: if request.auth != null
-                    && request.auth.uid == userId
-                    && resource.data.ownerUid == userId
-                    && request.resource.data.ownerUid == userId;
+      allow update: if (request.auth != null
+                        && request.auth.uid == userId
+                        && resource.data.ownerUid == userId
+                        && request.resource.data.ownerUid == userId)
+                    || (resource.data.isPublic == true
+                        && resource.data.allowWrite == true
+                        && request.resource.data.editToken == resource.data.editToken
+                        && request.resource.data.ownerUid == resource.data.ownerUid
+                        && request.resource.data.allowWrite == resource.data.allowWrite
+                        && request.resource.data.isPublic == resource.data.isPublic
+                        && request.resource.data.publicSlug == resource.data.publicSlug
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'content', 'updatedAt']));
       allow delete: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Public note mirror. Anyone with the link can read.
+    // The owner can create, update, and delete. An edit link can update the
+    // text only while allowWrite is true, and cannot change who owns it.
+    match /publicSnippets/{slug} {
+      allow read: if true;
+      allow create: if request.auth != null
+                    && request.auth.uid == request.resource.data.ownerUid;
+      allow update: if request.resource.data.ownerUid == resource.data.ownerUid
+                    && request.resource.data.snippetId == resource.data.snippetId
+                    && request.resource.data.editToken == resource.data.editToken
+                    && (
+                      (request.auth != null && request.auth.uid == resource.data.ownerUid)
+                      || (resource.data.allowWrite == true
+                          && request.resource.data.allowWrite == true)
+                    );
+      allow delete: if request.auth != null
+                    && request.auth.uid == resource.data.ownerUid;
     }
 
     // Moments
