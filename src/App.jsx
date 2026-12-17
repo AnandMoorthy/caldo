@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useState, useRef, useCallback } from "react";
 import { format, addMonths, subMonths, startOfMonth, endOfMonth, startOfWeek, endOfWeek, addDays, parseISO, isAfter, startOfDay, isToday } from "date-fns";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { Plus, Check, StickyNote, List, Grip, Minimize2, CheckSquare, Sparkles, Target, BookOpenText, Loader2, Home } from "lucide-react";
 import usePullToRefresh from "./hooks/usePullToRefresh";
 import { useJournalReminder } from "./hooks/useJournalReminder";
@@ -52,6 +52,15 @@ import { materializeSeries } from "./utils/recurrence";
 import { exportAllCaldoData } from "./utils/exportData";
 import { sortTasksForDay, withCompletionStamp } from "./utils/taskSort";
 import { mergeTasksMaps, mergeHabbits, mergeItemsById, localItemsNeedingUpload, itemUpdatedAtMs } from "./utils/syncMerge";
+
+const MOBILE_TABS = [
+  { id: 'home', label: 'Home', Icon: Home },
+  { id: 'tasks', label: 'Tasks', Icon: CheckSquare },
+  { id: 'notes', label: 'Notes', Icon: StickyNote },
+  { id: 'journal', label: 'Journal', Icon: BookOpenText },
+  { id: 'moments', label: 'Moments', Icon: Sparkles },
+  { id: 'habits', label: 'Habits', Icon: Target },
+];
 
 // Keep a page mounted after its first visit so switching sidebar tabs
 // does not remount it, replay entrance motion, or flash a loading state.
@@ -150,6 +159,7 @@ export default function App() {
   }, []);
   const [scopeDialogOpen, setScopeDialogOpen] = useState(false);
   const [iconAnimation, setIconAnimation] = useState({ tab: null, key: 0 });
+  const reduceMotion = useReducedMotion();
 
   const sortJournals = useCallback((items) => {
     return [...(Array.isArray(items) ? items : [])].sort(
@@ -2979,6 +2989,8 @@ export default function App() {
                   emptyMessage="No tasks. Add a new task to view."
                   recurringSeries={recurringSeries}
                   pomodoroRunningState={pomodoroEnabled ? pomodoroRunningState : { isRunning: false, currentTask: null, timeLeft: null, phase: null, totalTime: null }}
+                  hidePriorityLabel
+                  wrapTitle
                   loading={tasksLoading}
                 />
               </div>
@@ -3447,40 +3459,74 @@ export default function App() {
       >
         <div className="px-3 pb-2 pt-1">
           <div className="pointer-events-auto mx-auto max-w-lg rounded-[1.35rem] border border-slate-200/80 dark:border-slate-700/80 bg-white/85 dark:bg-slate-900/85 backdrop-blur-xl shadow-[0_10px_40px_rgba(15,23,42,0.14)] dark:shadow-[0_10px_40px_rgba(0,0,0,0.45)] px-1.5 py-1.5">
-            <div className="flex items-center justify-around gap-0.5">
-              {[
-                { id: 'home', label: 'Home', Icon: Home },
-                { id: 'tasks', label: 'Tasks', Icon: CheckSquare },
-                { id: 'notes', label: 'Notes', Icon: StickyNote },
-                { id: 'journal', label: 'Journal', Icon: BookOpenText },
-                { id: 'moments', label: 'Moments', Icon: Sparkles },
-                { id: 'habits', label: 'Habits', Icon: Target },
-              ].map(({ id, label, Icon }) => {
-                const active = activeTab === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => {
-                      setIconAnimation({ tab: id, key: Date.now() });
-                      setActiveTab(id);
-                    }}
-                    className={`relative flex flex-col items-center justify-center gap-0.5 flex-1 min-w-0 h-12 rounded-2xl transition-all duration-200 touch-manipulation active:scale-95 ${
-                      active
-                        ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 shadow-sm'
-                        : 'text-slate-500 dark:text-slate-400 active:bg-slate-100/80 dark:active:bg-slate-800/80'
-                    }`}
-                  >
-                    <Icon
-                      size={18}
-                      strokeWidth={active ? 2.5 : 2}
-                      className={`transition-all duration-200 ${iconAnimation.tab === id ? 'animate-[iconPulse_0.3s_ease-out]' : ''}`}
-                    />
-                    <span className="text-[10px] font-semibold truncate max-w-full px-0.5">{label}</span>
-                  </button>
-                );
-              })}
-            </div>
+            {(() => {
+              const tabCount = MOBILE_TABS.length;
+              const activeIndex = MOBILE_TABS.findIndex((tab) => tab.id === activeTab);
+              const clipLeft = activeIndex < 0 ? 0 : (activeIndex / tabCount) * 100;
+              const clipRight = activeIndex < 0 ? 100 : ((tabCount - activeIndex - 1) / tabCount) * 100;
+              const islandEase = [0.4, 0, 0.2, 1];
+              return (
+                <div
+                  className="relative grid"
+                  style={{ gridTemplateColumns: `repeat(${tabCount}, minmax(0, 1fr))` }}
+                >
+                  {MOBILE_TABS.map(({ id, label, Icon }) => {
+                    const pulsing = iconAnimation.tab === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        aria-current={activeTab === id ? "page" : undefined}
+                        onClick={() => {
+                          setIconAnimation({ tab: id, key: Date.now() });
+                          setActiveTab(id);
+                        }}
+                        className="relative z-10 flex flex-col items-center justify-center gap-0.5 min-w-0 h-12 rounded-2xl touch-manipulation text-slate-500 dark:text-slate-400"
+                      >
+                        <Icon
+                          size={18}
+                          strokeWidth={2}
+                          className={pulsing ? "animate-[iconPulse_0.3s_ease-out]" : ""}
+                        />
+                        <span className="text-[10px] font-semibold truncate max-w-full px-0.5">{label}</span>
+                      </button>
+                    );
+                  })}
+                  {activeIndex >= 0 && (
+                    <motion.div
+                      aria-hidden
+                      className="pointer-events-none absolute inset-0 z-20 bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
+                      initial={false}
+                      animate={{ clipPath: `inset(0 ${clipRight}% 0 ${clipLeft}% round 1rem)` }}
+                      transition={
+                        reduceMotion
+                          ? { duration: 0 }
+                          : { duration: 0.55, ease: islandEase }
+                      }
+                    >
+                      <div
+                        className="grid h-full"
+                        style={{ gridTemplateColumns: `repeat(${tabCount}, minmax(0, 1fr))` }}
+                      >
+                        {MOBILE_TABS.map(({ id, label, Icon }) => (
+                          <div
+                            key={id}
+                            className="flex flex-col items-center justify-center gap-0.5 min-w-0 h-12"
+                          >
+                            <Icon
+                              size={18}
+                              strokeWidth={2}
+                              className={iconAnimation.tab === id ? "animate-[iconPulse_0.3s_ease-out]" : ""}
+                            />
+                            <span className="text-[10px] font-semibold truncate max-w-full px-0.5">{label}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </motion.div>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         </div>
       </nav>

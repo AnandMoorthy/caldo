@@ -338,6 +338,7 @@ export default function DayView({
               emptyMessage="No tasks. Add a new task to view."
               recurringSeries={recurringSeries}
               pomodoroRunningState={pomodoroRunningState}
+              hidePriorityLabel
               fullHeight={true}
               loading={tasksLoading}
             />

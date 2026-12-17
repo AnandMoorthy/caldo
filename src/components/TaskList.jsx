@@ -215,15 +215,17 @@ function TaskCard({ t, onDragStartTask, onToggleDone, onOpenEditModal, onDeleteT
 
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <div className={`min-w-0 flex-1 font-medium ${isMinified ? 'leading-tight' : 'leading-snug'} ${titleCls} ${isDone ? "line-through text-slate-400 dark:text-slate-500" : "text-slate-900 dark:text-slate-100"} flex items-center gap-1.5`}>
+            <div className={`min-w-0 flex-1 font-medium ${isMinified ? 'leading-tight' : 'leading-snug'} ${titleCls} ${isDone ? "line-through text-slate-400 dark:text-slate-500" : "text-slate-900 dark:text-slate-100"} flex ${wrapTitle ? 'items-start' : 'items-center'} gap-1.5`}>
               {t.isRecurringInstance && (
                 <span className="inline-flex items-center justify-center text-purple-600 dark:text-purple-400 shrink-0" data-tip={`${recurrenceInfo || "Recurring Task"} - Cannot be moved`}>
                   {recurrenceIcon || <RefreshCcw size={12} />}
                 </span>
               )}
-              <span className={wrapTitle ? 'break-words whitespace-normal' : 'truncate'}>{title}</span>
+              <span className={wrapTitle ? 'min-w-0 flex-1 break-words whitespace-normal' : 'truncate'}>{title}</span>
             </div>
-            {!hidePriorityLabel && (
+            {hidePriorityLabel ? (
+              <span className="sr-only">{priority} priority</span>
+            ) : (
               <span
                 className={`shrink-0 inline-flex items-center gap-1 h-5 px-1.5 rounded text-[10px] font-semibold ${priorityPill}`}
                 title={priority}
