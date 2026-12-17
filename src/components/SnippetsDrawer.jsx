@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Trash2, Copy, Pin, PinOff, Loader2, Share2, ExternalLink, Pencil } from "lucide-react";
+import SharedNoteBadge from "./SharedNoteBadge.jsx";
 import RichTextEditor from "./RichTextEditor";
 import { generateId } from "../utils/uid";
 
@@ -434,10 +435,29 @@ export default function SnippetsDrawer({
         await repo.unpublishSnippet(ensureId);
         setIsPublic(false);
         setPublicSlug(null);
+        try {
+          onUpsertSnippet && onUpsertSnippet({
+            id: ensureId,
+            isPublic: false,
+            publicSlug: null,
+            allowWrite: false,
+          });
+        } catch {}
       } else {
         const { publicSlug: slug } = await repo.publishSnippet(ensureId);
         setIsPublic(true);
         setPublicSlug(slug);
+        try {
+          onUpsertSnippet && onUpsertSnippet({
+            id: ensureId,
+            title: (title || "Untitled note").trim(),
+            content: String(content || ""),
+            isPublic: true,
+            publicSlug: slug,
+            allowWrite: false,
+            pinned: !!pinned,
+          });
+        } catch {}
       }
     } catch (e) {
       console.error('Toggle public failed', e);
@@ -468,7 +488,10 @@ export default function SnippetsDrawer({
           aria-label={type === 'note' ? 'Day notes panel' : 'Notes panel'}
         >
           <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-            <div className="text-lg font-semibold text-slate-900 dark:text-slate-100">{headerTitle}</div>
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="text-lg font-semibold text-slate-900 dark:text-slate-100 truncate">{headerTitle}</div>
+              {type === "snippet" && isPublic ? <SharedNoteBadge /> : null}
+            </div>
             <div className="flex items-center gap-3">
               {/* Auto-save indicator */}
               {hasUserModified && (
@@ -545,15 +568,17 @@ export default function SnippetsDrawer({
                     type="button"
                     onClick={() => setShowShare((v) => !v)}
                     className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-medium transition-all ${
-                      showShare
+                      isPublic
+                        ? 'bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 shadow-sm'
+                        : showShare
                         ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-sm'
                         : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-slate-100 hover:shadow-sm'
                     }`}
-                    data-tip={showShare ? undefined : "Share note"}
-                    aria-label="Share note"
+                    data-tip={showShare ? undefined : (isPublic ? "Shared note" : "Share note")}
+                    aria-label={isPublic ? "Shared note" : "Share note"}
                   >
                     <Share2 size={14} />
-                    <span className="hidden sm:inline">Share</span>
+                    <span className="hidden sm:inline">{isPublic ? "Shared" : "Share"}</span>
                   </button>
                 )}
                 {type === 'snippet' && selectedId && selectedId !== '__new__' && (
