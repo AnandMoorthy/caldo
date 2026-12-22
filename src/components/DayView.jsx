@@ -32,6 +32,8 @@ export default function DayView({
   onStartPomodoro = null,
   pomodoroRunningState = { isRunning: false, currentTask: null, timeLeft: null, phase: null, totalTime: null },
   tasksLoading = false,
+  onToggleWallPin = null,
+  wallPinnedIds = null,
 }) {
   const [touchStart, setTouchStart] = useState(null);
   const [touchEnd, setTouchEnd] = useState(null);
@@ -334,6 +336,8 @@ export default function DayView({
               onToggleSubtask={onToggleSubtask}
               onDeleteSubtask={onDeleteSubtask}
               onStartPomodoro={onStartPomodoro}
+              onToggleWallPin={onToggleWallPin}
+              wallPinnedIds={wallPinnedIds}
               density={density}
               emptyMessage="No tasks. Add a new task to view."
               recurringSeries={recurringSeries}

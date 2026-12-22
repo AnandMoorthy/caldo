@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Edit2, Trash2, Clock, Tag, ChevronDown } from 'lucide-react';
+import PinToWallButton from './PinToWallButton.jsx';
 import { format, formatDistanceToNow } from 'date-fns';
 
 const MOOD_EMOJIS = {
@@ -62,6 +63,8 @@ export default function MomentCard({
   isEditing = false,
   onSaveEdit,
   onCancelEdit,
+  wallPinned = false,
+  onToggleWallPin = null,
 }) {
   const [editContent, setEditContent] = useState(moment.content || '');
   const [editMood, setEditMood] = useState(moment.mood || '');
@@ -277,6 +280,9 @@ export default function MomentCard({
         </div>
 
         <div className="flex items-center shrink-0 opacity-100 sm:opacity-60 sm:group-hover:opacity-100 transition-opacity">
+          {onToggleWallPin ? (
+            <PinToWallButton compact pinned={wallPinned} onClick={() => onToggleWallPin(moment)} />
+          ) : null}
           {moment.editCount < 1 && (
             <button
               type="button"

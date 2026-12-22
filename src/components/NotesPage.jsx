@@ -59,7 +59,7 @@ function NoteUpdatedLabel({ updated }) {
   return isNaN(updated.getTime()) ? "—" : format(updated, "PPp");
 }
 
-function NoteActions({ note, onTogglePin, showOpenInNewTab = true }) {
+function NoteActions({ note, onTogglePin, onToggleWallPin, wallPinned = false, showOpenInNewTab = true }) {
   return (
     <span className="shrink-0 inline-flex items-center gap-0.5">
       {showOpenInNewTab ? (
@@ -87,11 +87,30 @@ function NoteActions({ note, onTogglePin, showOpenInNewTab = true }) {
       >
         {note.pinned ? <Pin size={15} className="text-indigo-600" /> : <PinOff size={15} className="text-slate-400" />}
       </button>
+      {onToggleWallPin ? (
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            onToggleWallPin(note);
+          }}
+          className={`h-8 px-2 inline-flex items-center justify-center rounded-md text-[11px] font-semibold touch-manipulation ${
+            wallPinned
+              ? "bg-violet-50 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300"
+              : "text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 sm:opacity-0 sm:group-hover:opacity-100"
+          }`}
+          title={wallPinned ? "Unpin from wall" : "Pin to wall"}
+          aria-label={wallPinned ? "Unpin from wall" : "Pin to wall"}
+          aria-pressed={wallPinned}
+        >
+          {wallPinned ? "On wall" : "Wall"}
+        </button>
+      ) : null}
     </span>
   );
 }
 
-function NoteGridCard({ note, onOpen, onTogglePin }) {
+function NoteGridCard({ note, onOpen, onTogglePin, onToggleWallPin, wallPinned = false }) {
   const updated = new Date(note.updatedAt?.toDate?.() || note.updatedAt || 0);
   return (
     <div
@@ -103,7 +122,7 @@ function NoteGridCard({ note, onOpen, onTogglePin }) {
           <StickyNote size={14} className="shrink-0" />
           <span className="truncate"><NoteUpdatedLabel updated={updated} /></span>
         </span>
-        <NoteActions note={note} onTogglePin={onTogglePin} />
+        <NoteActions note={note} onTogglePin={onTogglePin} onToggleWallPin={onToggleWallPin} wallPinned={wallPinned} />
       </div>
       <div className="mt-2 min-w-0 overflow-hidden text-sm">
         <div className="font-medium truncate">{note.title || "Untitled note"}</div>
@@ -120,7 +139,7 @@ function NoteGridCard({ note, onOpen, onTogglePin }) {
   );
 }
 
-function NoteListRow({ note, onOpen, onTogglePin }) {
+function NoteListRow({ note, onOpen, onTogglePin, onToggleWallPin, wallPinned = false }) {
   return (
     <div
       onClick={() => onOpen && onOpen(note.id)}
@@ -131,13 +150,13 @@ function NoteListRow({ note, onOpen, onTogglePin }) {
         <div className="min-w-0 flex-1 font-medium text-sm truncate text-slate-900 dark:text-slate-100">
           {note.title || "Untitled note"}
         </div>
-        <NoteActions note={note} onTogglePin={onTogglePin} showOpenInNewTab={false} />
+        <NoteActions note={note} onTogglePin={onTogglePin} onToggleWallPin={onToggleWallPin} wallPinned={wallPinned} showOpenInNewTab={false} />
       </div>
     </div>
   );
 }
 
-export default function NotesPage({ user, snippetRepo, onOpenSnippetEditor, onTogglePinLocal }) {
+export default function NotesPage({ user, snippetRepo, onOpenSnippetEditor, onTogglePinLocal, wallPinnedIds = null, onToggleWallPin = null }) {
   const [items, setItems] = useState(readCachedNotes);
   const [loading, setLoading] = useState(false);
   const sentinelRef = useRef(null);
@@ -427,6 +446,8 @@ export default function NotesPage({ user, snippetRepo, onOpenSnippetEditor, onTo
                     note={note}
                     onOpen={openNote}
                     onTogglePin={handleTogglePin}
+                    onToggleWallPin={onToggleWallPin}
+                    wallPinned={!!(wallPinnedIds && wallPinnedIds.has && wallPinnedIds.has(`note:${note.id}`))}
                   />
                 ))}
               </div>
@@ -442,6 +463,8 @@ export default function NotesPage({ user, snippetRepo, onOpenSnippetEditor, onTo
                     note={note}
                     onOpen={openNote}
                     onTogglePin={handleTogglePin}
+                    onToggleWallPin={onToggleWallPin}
+                    wallPinned={!!(wallPinnedIds && wallPinnedIds.has && wallPinnedIds.has(`note:${note.id}`))}
                   />
                 ))}
               </Masonry>

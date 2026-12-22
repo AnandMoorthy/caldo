@@ -34,6 +34,10 @@ We use a flat, query-first schema to support fast daily/weekly/monthly views and
 - Meta: `users/{uid}/meta/momentCategories`
   - Configurable moment categories for organization.
 
+- Wall pins: `users/{uid}/wallPins/{pinId}`
+  - A pin points at an existing note, moment, task, or journal entry. The pin id is `{itemType}:{itemId}`.
+  - Unpinning deletes the pin document and leaves the original item in place.
+
 ## Task document
 ```json
 {
@@ -111,6 +115,21 @@ Notes:
   "dateKey": "YYYY-MM-DD",
   "createdAt": <timestamp>,
   "updatedAt": <timestamp>
+}
+```
+
+## Wall pin document
+```json
+{
+  "ownerUid": "<uid>",
+  "itemType": "note|moment|task|journal",
+  "itemId": "<original item id>",
+  "dateKey": "YYYY-MM-DD|null",
+  "order": 1,
+  "previewTitle": "Cached title",
+  "previewText": "Cached preview",
+  "createdAt": "<timestamp>",
+  "updatedAt": "<timestamp>"
 }
 ```
 
@@ -251,6 +270,19 @@ service cloud.firestore {
 
     // Journals
     match /users/{userId}/journals/{journalId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow create: if request.auth != null
+                    && request.auth.uid == userId
+                    && request.resource.data.ownerUid == userId;
+      allow update: if request.auth != null
+                    && request.auth.uid == userId
+                    && resource.data.ownerUid == userId
+                    && request.resource.data.ownerUid == userId;
+      allow delete: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Wall pins
+    match /users/{userId}/wallPins/{pinId} {
       allow read: if request.auth != null && request.auth.uid == userId;
       allow create: if request.auth != null
                     && request.auth.uid == userId

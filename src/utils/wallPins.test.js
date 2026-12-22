@@ -1,0 +1,111 @@
+/**
+ * Wall pin helpers: identity, preview, prune, reorder, and cloud reconcile.
+ * Run: node src/utils/wallPins.test.js
+ */
+import {
+  buildWallPin,
+  findWallPin,
+  moveWallPin,
+  normalizeWallPins,
+  pruneWallPins,
+  reconcileWallPins,
+  resolveWallPin,
+  wallPinId,
+  wallPinsNeedingUpload,
+} from "./wallPins.js";
+
+let passed = 0;
+let failed = 0;
+
+function assert(condition, message) {
+  if (condition) {
+    passed += 1;
+    return;
+  }
+  failed += 1;
+  console.error("FAIL:", message);
+}
+
+const note = { id: "n1", title: "Packing", content: "<p>Bring the charger</p>" };
+const moment = { id: "m1", content: "Walked by the river", mood: "calm" };
+const journal = { id: "2026-12-22", dateKey: "2026-12-22", title: "Tuesday", content: "Quiet day" };
+const task = { id: "t1", title: "Call mom", notes: "After lunch", dateKey: "2026-12-22", due: "2026-12-22", done: false };
+
+{
+  const pin = buildWallPin("note", note, { order: 1, now: "2026-12-22T10:00:00.000Z" });
+  assert(pin.id === "note:n1", "note pin id is stable");
+  assert(pin.previewTitle === "Packing", "note pin stores the title");
+  assert(pin.previewText === "Bring the charger", "note pin strips markup from the preview");
+  assert(wallPinId("task", "t1") === "task:t1", "task pin id includes the type");
+}
+
+{
+  const pins = normalizeWallPins([
+    buildWallPin("note", note, { order: 2 }),
+    buildWallPin("note", note, { order: 1 }),
+    { itemType: "habit", itemId: "h1" },
+  ]);
+  assert(pins.length === 1, "duplicate and unknown pins are dropped");
+}
+
+{
+  const pins = [
+    buildWallPin("note", note, { order: 1 }),
+    buildWallPin("moment", moment, { order: 2 }),
+    buildWallPin("task", task, { order: 3 }),
+    buildWallPin("journal", journal, { order: 4 }),
+  ];
+  const sources = {
+    notes: [note],
+    moments: [moment],
+    journals: [journal],
+    tasksMap: { "2026-12-22": [task] },
+  };
+  assert(resolveWallPin(pins[0], sources).title === "Packing", "note pin resolves the live note");
+  assert(resolveWallPin(pins[2], sources).done === false, "task pin resolves completion");
+  assert(findWallPin(pins, "journal", journal.id)?.itemType === "journal", "journal pin can be found");
+
+  const pruned = pruneWallPins(pins, { ...sources, notes: [] });
+  assert(pruned.removed.length === 1 && pruned.removed[0].itemType === "note", "deleted note removes its pin");
+  assert(pruned.kept.length === 3, "other pins stay when one original is gone");
+}
+
+{
+  const pin = buildWallPin("task", task, { order: 1 });
+  const unresolved = resolveWallPin(pin, {
+    tasksMap: {},
+    requireLoadedTaskMonths: true,
+    loadedMonthKeys: new Set(["2026-11"]),
+  });
+  assert(unresolved.missing === false, "task pin stays while its month is not loaded");
+  const missing = resolveWallPin(pin, {
+    tasksMap: {},
+    requireLoadedTaskMonths: true,
+    loadedMonthKeys: new Set(["2026-12"]),
+  });
+  assert(missing.missing === true, "task pin is missing after its month loads without the task");
+}
+
+{
+  const pins = [
+    buildWallPin("note", note, { order: 1 }),
+    buildWallPin("moment", moment, { order: 2 }),
+    buildWallPin("journal", journal, { order: 3 }),
+  ];
+  const moved = moveWallPin(pins, "moment:m1", -1);
+  assert(moved[0].id === "moment:m1" && moved[1].id === "note:n1", "moving a pin earlier swaps order");
+}
+
+{
+  const localOnly = buildWallPin("note", note, { order: 1, now: "2026-12-22T12:00:00.000Z" });
+  const remote = buildWallPin("moment", moment, { order: 1, now: "2026-12-21T12:00:00.000Z" });
+  const deletedElsewhere = buildWallPin("journal", journal, { order: 2, now: "2026-12-20T12:00:00.000Z" });
+  const merged = reconcileWallPins([localOnly, deletedElsewhere], [remote], [deletedElsewhere.id, remote.id]);
+  assert(merged.some((pin) => pin.id === localOnly.id), "offline pin survives cloud reconcile");
+  assert(merged.some((pin) => pin.id === remote.id), "cloud pin is kept");
+  assert(!merged.some((pin) => pin.id === deletedElsewhere.id), "pin deleted on another device is dropped");
+  assert(wallPinsNeedingUpload(merged, [remote]).some((pin) => pin.id === localOnly.id), "offline pin still needs upload");
+}
+
+console.log(`wallPins tests: ${passed} passed, ${failed} failed`);
+if (failed > 0) process.exit(1);

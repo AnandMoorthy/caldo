@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useState, useRef, useCallback } from "react";
 import { format, addMonths, subMonths, startOfMonth, endOfMonth, startOfWeek, endOfWeek, addDays, parseISO, isAfter, startOfDay, isToday } from "date-fns";
 import { motion, useReducedMotion } from "framer-motion";
-import { Plus, Check, StickyNote, List, Grip, Minimize2, CheckSquare, Sparkles, Target, BookOpenText, Loader2, Home } from "lucide-react";
+import { Plus, Check, StickyNote, List, Grip, Minimize2, CheckSquare, Sparkles, Target, BookOpenText, Loader2, Home, Pin } from "lucide-react";
 import usePullToRefresh from "./hooks/usePullToRefresh";
 import { useJournalReminder } from "./hooks/useJournalReminder";
 import { auth, db, googleProvider, firebase } from "./firebase";
@@ -28,6 +28,7 @@ import JournalPage from "./components/JournalPage.jsx";
 import JournalDrawer from "./components/JournalDrawer.jsx";
 import MomentsPage from "./components/MomentsPage.jsx";
 import HabitTracker from "./components/HabitTracker.jsx";
+import WallPage from "./components/WallPage.jsx";
 import PublicSnippetView from "./components/PublicSnippetView.jsx";
 import FocusedSnippetView from "./components/FocusedSnippetView.jsx";
 import FocusedDayNoteView from "./components/FocusedDayNoteView.jsx";
@@ -35,7 +36,7 @@ import FloatingPomodoro from "./components/FloatingPomodoro.jsx";
 import SettingsPage from "./components/settings/SettingsPage.jsx";
 import HomePage, { HomeMeshBackground } from "./components/HomePage.jsx";
 import OverviewPage from "./components/OverviewPage.jsx";
-import { loadTasks, saveTasks, loadStreak, saveStreak, loadDensityPreference, saveDensityPreference, loadRecurringSeries, saveRecurringSeries, loadViewPreference, saveViewPreference, loadSidebarCollapsed, saveSidebarCollapsed, loadSnippetsCache, saveSnippetsCache, loadHabbits, saveHabbits, loadJournals, saveJournals, loadMoments, saveMoments } from "./utils/storage";
+import { loadTasks, saveTasks, loadStreak, saveStreak, loadDensityPreference, saveDensityPreference, loadRecurringSeries, saveRecurringSeries, loadViewPreference, saveViewPreference, loadSidebarCollapsed, saveSidebarCollapsed, loadSnippetsCache, saveSnippetsCache, loadHabbits, saveHabbits, loadJournals, saveJournals, loadMoments, saveMoments, loadWallPins, saveWallPins, loadWallPinSyncedIds, saveWallPinSyncedIds } from "./utils/storage";
 import { loadPomodoroDailyStats } from "./utils/pomodoroStats.js";
 import { generateId } from "./utils/uid";
 import { keyFor, monthKeyFromDate, monthKeyFromDateKey, getMonthMapFor } from "./utils/date";
@@ -48,6 +49,8 @@ import { createSnippetRepository } from "./services/repositories/snippetReposito
 import { createMomentRepository } from "./services/repositories/momentRepository";
 import { createJournalRepository } from "./services/repositories/journalRepository";
 import { createHabitRepository } from "./services/repositories/habitRepository";
+import { createWallPinRepository } from "./services/repositories/wallPinRepository";
+import { buildWallPin, findWallPin, moveWallPin, nextWallOrder, normalizeWallPins, pruneWallPins, reconcileWallPins, resolveWallPin, wallPinsNeedingUpload } from "./utils/wallPins";
 import { materializeSeries, mergeDayWithRecurring, occurrenceDateKeyForTask, omitExcludedRecurringTasks, unionSeriesExceptions, withOccurrenceException } from "./utils/recurrence";
 import { exportAllCaldoData } from "./utils/exportData";
 import { sortTasksForDay, withCompletionStamp } from "./utils/taskSort";
@@ -59,6 +62,7 @@ const MOBILE_TABS = [
   { id: 'notes', label: 'Notes', Icon: StickyNote },
   { id: 'journal', label: 'Journal', Icon: BookOpenText },
   { id: 'moments', label: 'Moments', Icon: Sparkles },
+  { id: 'wall', label: 'Wall', Icon: Pin },
   { id: 'habits', label: 'Habits', Icon: Target },
 ];
 
@@ -89,9 +93,9 @@ export default function App() {
     if (typeof window === 'undefined') return 'home';
     try {
       const stored = localStorage.getItem('caldo_v2_active_tab') || 'home';
-      return ['home', 'overview', 'tasks', 'notes', 'journal', 'moments', 'habits', 'settings'].includes(stored) ? stored : 'home';
+      return ['home', 'overview', 'tasks', 'notes', 'journal', 'moments', 'wall', 'habits', 'settings'].includes(stored) ? stored : 'home';
     } catch { return 'home'; }
-  }); // 'home' | 'overview' | 'tasks' | 'notes' | 'journal' | 'moments' | 'habits' | 'settings'
+  }); // 'home' | 'overview' | 'tasks' | 'notes' | 'journal' | 'moments' | 'wall' | 'habits' | 'settings'
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => (typeof window === 'undefined' ? false : loadSidebarCollapsed()));
   // Phones always use Day for Tasks; desktop keeps the saved preference.
   const effectiveView = isPhone ? 'day' : currentView;
@@ -130,6 +134,8 @@ export default function App() {
   const momentRepoRef = useRef(null);
   const journalRepoRef = useRef(null);
   const habitRepoRef = useRef(null);
+  const wallPinRepoRef = useRef(null);
+  const wallPinsRef = useRef([]);
   const habitsSyncReadyRef = useRef(false);
   // Task ids created/updated locally that have not yet reached Firestore.
   // Kept across cloud merges so offline creates are not pruned as "deleted".
@@ -141,6 +147,9 @@ export default function App() {
   const [momentsCache, setMomentsCache] = useState(() => loadMoments());
   const [journalsCache, setJournalsCache] = useState(() => loadJournals());
   const [habbits, setHabbits] = useState(() => loadHabbits());
+  const [wallPins, setWallPins] = useState(() => normalizeWallPins(loadWallPins()));
+  const [loadedMonthKeys, setLoadedMonthKeys] = useState(() => new Set());
+  wallPinsRef.current = wallPins;
   // profile menu moved into Header component
   const monthStart = startOfMonth(cursor);
   const monthEnd = endOfMonth(monthStart);
@@ -168,6 +177,61 @@ export default function App() {
       (a, b) => itemUpdatedAtMs(b) - itemUpdatedAtMs(a)
     );
   }, []);
+
+  const wallPinnedIds = useMemo(() => new Set((wallPins || []).map((pin) => pin.id)), [wallPins]);
+
+  const persistWallPins = useCallback((nextPins) => {
+    const normalized = normalizeWallPins(nextPins);
+    wallPinsRef.current = normalized;
+    setWallPins(normalized);
+    try { saveWallPins(normalized); } catch {}
+    return normalized;
+  }, []);
+
+  const syncWallPinToCloud = useCallback(async (pin) => {
+    if (!userRef.current || !wallPinRepoRef.current || !pin) return;
+    try {
+      await wallPinRepoRef.current.savePin(pin);
+      const synced = new Set(loadWallPinSyncedIds());
+      synced.add(pin.id);
+      saveWallPinSyncedIds(Array.from(synced));
+    } catch (err) {
+      console.error("Failed to sync wall pin", pin?.id, err);
+    }
+  }, []);
+
+  const deleteWallPinFromCloud = useCallback(async (pinId) => {
+    if (!pinId) return;
+    const synced = new Set(loadWallPinSyncedIds());
+    synced.delete(pinId);
+    saveWallPinSyncedIds(Array.from(synced));
+    if (!userRef.current || !wallPinRepoRef.current) return;
+    try {
+      await wallPinRepoRef.current.deletePin(pinId);
+    } catch (err) {
+      console.error("Failed to delete wall pin", pinId, err);
+    }
+  }, []);
+
+  const toggleWallPin = useCallback((itemType, item) => {
+    if (!itemType || !item?.id) return;
+    const existing = findWallPin(wallPinsRef.current, itemType, item.id);
+    if (existing) {
+      persistWallPins(wallPinsRef.current.filter((pin) => pin.id !== existing.id));
+      deleteWallPinFromCloud(existing.id);
+      return;
+    }
+    const pin = buildWallPin(itemType, item, { order: nextWallOrder(wallPinsRef.current) });
+    if (!pin) return;
+    persistWallPins([...wallPinsRef.current, pin]);
+    syncWallPinToCloud(pin);
+  }, [deleteWallPinFromCloud, persistWallPins, syncWallPinToCloud]);
+
+  const moveWallPinBy = useCallback((pinId, direction) => {
+    const next = moveWallPin(wallPinsRef.current, pinId, direction);
+    persistWallPins(next);
+    next.forEach((pin) => syncWallPinToCloud(pin));
+  }, [persistWallPins, syncWallPinToCloud]);
 
   const handleJournalsChanged = useCallback((items) => {
     setJournalsCache(sortJournals(items));
@@ -412,8 +476,29 @@ export default function App() {
   // Build search index when tasks, snippets, journals, or moments change
   useEffect(() => {
     const newIndex = buildSearchIndex(tasksMap, snippetsCache, momentsCache, journalsCache);
+    for (const pin of wallPins) {
+      const resolved = resolveWallPin(pin, {
+        notes: snippetsCache,
+        moments: momentsCache,
+        journals: journalsCache,
+        tasksMap,
+        loadedMonthKeys,
+        requireLoadedTaskMonths: !!user,
+      });
+      if (!resolved || resolved.missing) continue;
+      newIndex.push({
+        id: pin.id,
+        type: "wall",
+        title: resolved.title,
+        content: resolved.preview || "",
+        dateKey: resolved.dateKey,
+        itemType: pin.itemType,
+        itemId: pin.itemId,
+        searchableText: `${resolved.title} ${resolved.preview || ""} wall`.toLowerCase(),
+      });
+    }
     setSearchIndex(newIndex);
-  }, [tasksMap, snippetsCache, momentsCache, journalsCache]);
+  }, [tasksMap, snippetsCache, momentsCache, journalsCache, wallPins, loadedMonthKeys, user]);
 
   // Persist snippets / journals / moments cache to localStorage
   useEffect(() => {
@@ -427,6 +512,20 @@ export default function App() {
   useEffect(() => {
     try { saveMoments(momentsCache); } catch {}
   }, [momentsCache]);
+
+  useEffect(() => {
+    const { kept, removed } = pruneWallPins(wallPinsRef.current, {
+      notes: snippetsCache,
+      moments: momentsCache,
+      journals: journalsCache,
+      tasksMap,
+      loadedMonthKeys,
+      requireLoadedTaskMonths: !!user,
+    });
+    if (!removed.length) return;
+    persistWallPins(kept);
+    removed.forEach((pin) => deleteWallPinFromCloud(pin.id));
+  }, [snippetsCache, momentsCache, journalsCache, tasksMap, loadedMonthKeys, user, persistWallPins, deleteWallPinFromCloud]);
 
   useEffect(() => {
     try { saveHabbits(habbits); } catch {}
@@ -687,6 +786,7 @@ export default function App() {
       // New schema: read tasks and notes for month via repositories
       if (!taskRepoRef.current || !noteRepoRef.current) {
         loadedMonthsRef.current.delete(monthKey);
+        setLoadedMonthKeys(new Set(loadedMonthsRef.current));
         return;
       }
       const tasks = await taskRepoRef.current.fetchTasksForMonth(monthKey);
@@ -714,8 +814,10 @@ export default function App() {
           pendingLocalIds: pendingLocalTaskIdsRef.current,
         })
       );
+      setLoadedMonthKeys(new Set(loadedMonthsRef.current));
     } catch (e) {
       loadedMonthsRef.current.delete(monthKey);
+      setLoadedMonthKeys(new Set(loadedMonthsRef.current));
       console.error('Failed to load month from cloud', e);
     }
   }
@@ -833,6 +935,7 @@ export default function App() {
           const byDate = await fetchMonthByDate(mk);
           Object.assign(combined, byDate);
           loadedMonthsRef.current.add(mk);
+          setLoadedMonthKeys(new Set(loadedMonthsRef.current));
           fetchedMonths.add(mk);
         } catch (err) {
           console.error('Failed to refresh month from cloud', mk, err);
@@ -876,6 +979,32 @@ export default function App() {
               setJournalsCache((prev) => sortJournals(mergeItemsById(prev, items)));
             })
             .catch((err) => console.error('Failed to refresh journals', err))
+        );
+      }
+      if (wallPinRepoRef.current) {
+        jobs.push(
+          wallPinRepoRef.current
+            .listPins()
+            .then(async (cloudPins) => {
+              const mergedPins = reconcileWallPins(wallPinsRef.current, cloudPins, loadWallPinSyncedIds());
+              persistWallPins(mergedPins);
+              const cloudIds = new Set(cloudPins.map((pin) => pin.id));
+              const synced = [];
+              for (const pin of mergedPins) {
+                if (cloudIds.has(pin.id)) {
+                  synced.push(pin.id);
+                  continue;
+                }
+                try {
+                  await wallPinRepoRef.current.savePin(pin);
+                  synced.push(pin.id);
+                } catch (err) {
+                  console.error("Failed to upload wall pin", pin?.id, err);
+                }
+              }
+              saveWallPinSyncedIds(synced);
+            })
+            .catch((err) => console.error("Failed to refresh wall pins", err))
         );
       }
       if (habitRepoRef.current) {
@@ -967,6 +1096,7 @@ export default function App() {
         momentRepoRef.current = createMomentRepository(u.uid);
         journalRepoRef.current = createJournalRepository(u.uid);
         habitRepoRef.current = createHabitRepository(u.uid);
+        wallPinRepoRef.current = createWallPinRepository(u.uid);
         // Merge notes / journals / moments with cloud, then upload local-only or newer rows.
         try {
           const localSnippets = loadSnippetsCache();
@@ -986,6 +1116,28 @@ export default function App() {
           try { saveSnippetsCache(mergedSnippets); } catch {}
           try { saveJournals(mergedJournals); } catch {}
           try { saveMoments(mergedMoments); } catch {}
+          try {
+            const localPins = normalizeWallPins(loadWallPins());
+            const cloudPins = await wallPinRepoRef.current.listPins();
+            const mergedPins = reconcileWallPins(localPins, cloudPins, loadWallPinSyncedIds());
+            persistWallPins(mergedPins);
+            const cloudIds = new Set(cloudPins.map((pin) => pin.id));
+            const synced = [];
+            for (const pin of wallPinsNeedingUpload(mergedPins, cloudPins)) {
+              try {
+                await wallPinRepoRef.current.savePin(pin);
+                cloudIds.add(pin.id);
+              } catch (err) {
+                console.error("Failed to upload wall pin", pin?.id, err);
+              }
+            }
+            for (const pin of mergedPins) {
+              if (cloudIds.has(pin.id)) synced.push(pin.id);
+            }
+            saveWallPinSyncedIds(synced);
+          } catch (err) {
+            console.error("Failed to merge wall pins", err);
+          }
           await syncLocalCollectionsToCloud({
             localSnippets: mergedSnippets,
             localJournals: mergedJournals,
@@ -1041,6 +1193,7 @@ export default function App() {
           
           hasLoadedCloud.current = true;
           loadedMonthsRef.current.add(currentMonthKey);
+          setLoadedMonthKeys(new Set(loadedMonthsRef.current));
           setTasksMap((prev) =>
             mergeTasksMaps(prev, withoutExcludedOccurrences(monthMap), {
               authoritativeMonthKeys: new Set([currentMonthKey]),
@@ -1146,11 +1299,14 @@ export default function App() {
         momentRepoRef.current = null;
         journalRepoRef.current = null;
         habitRepoRef.current = null;
+        wallPinRepoRef.current = null;
+        setLoadedMonthKeys(new Set());
         habitsSyncReadyRef.current = false;
         // Keep notes/journals/moments local caches so offline data survives sign-out.
         setSnippetsCache(loadSnippetsCache());
         setJournalsCache(loadJournals());
         setMomentsCache(loadMoments());
+        persistWallPins(loadWallPins());
         setRecurringEnabled(false); // Disable recurring tasks when not logged in
         setDeleteAllTasksEnabled(false);
         setStreak((s) => ensureStreakUpToDate(s));
@@ -1507,6 +1663,23 @@ export default function App() {
       }
 
       // Moment: switch to moments tab and scroll to moment
+      if (result.type === 'wall') {
+        setShowSearch(false);
+        setSearchQuery("");
+        setActiveTab('wall');
+        setTimeout(() => {
+          const pinElement = document.getElementById(`wall-pin-${result.id}`);
+          if (pinElement) {
+            pinElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            pinElement.classList.add('ring-4', 'ring-violet-400', 'ring-opacity-60');
+            setTimeout(() => {
+              pinElement.classList.remove('ring-4', 'ring-violet-400', 'ring-opacity-60');
+            }, 2000);
+          }
+        }, 100);
+        return;
+      }
+
       if (result.type === 'moment') {
         setShowSearch(false);
         setSearchQuery("");
@@ -2575,6 +2748,7 @@ export default function App() {
         journalRepo: journalRepoRef.current,
         momentRepo: momentRepoRef.current,
         habitRepo: habitRepoRef.current,
+        wallPinRepo: wallPinRepoRef.current,
       },
       local: {
         tasksMap,
@@ -2583,6 +2757,7 @@ export default function App() {
         moments: momentsCache,
         habits: habbits,
         recurringSeries,
+        wallPins,
       },
     });
   }
@@ -2762,6 +2937,18 @@ export default function App() {
     return () => window.removeEventListener('caldo:open-journal', openJournalFromReminder);
   }, []);
 
+  useEffect(() => {
+    if (activeTab !== "wall" || !user?.uid) return;
+    const months = new Set(
+      (wallPins || [])
+        .filter((pin) => pin?.itemType === "task" && pin.dateKey)
+        .map((pin) => String(pin.dateKey).slice(0, 7))
+    );
+    months.forEach((monthKey) => {
+      ensureMonthLoaded(user.uid, monthKey);
+    });
+  }, [activeTab, wallPins, user]);
+
   // Close drawers when switching tabs to prevent conflicts
   useEffect(() => {
     if (activeTab === 'home' || activeTab === 'overview') {
@@ -2791,6 +2978,13 @@ export default function App() {
       setShowMissed(false);
       setSnippetsDrawerOpen(false);
       setJournalDrawerOpen(false);
+    } else if (activeTab === 'wall') {
+      setShowAdd(false);
+      setShowEdit(false);
+      setShowMissed(false);
+      setSnippetsDrawerOpen(false);
+      setJournalDrawerOpen(false);
+      setShowNotes(false);
     } else if (activeTab === 'habits') {
       setShowAdd(false);
       setShowEdit(false);
@@ -3022,6 +3216,8 @@ export default function App() {
                   onToggleSubtask={toggleSubtask}
                   onDeleteSubtask={deleteSubtask}
                   onStartPomodoro={pomodoroEnabled ? openPomodoroTimer : null}
+                  onToggleWallPin={(task) => toggleWallPin('task', task)}
+                  wallPinnedIds={wallPinnedIds}
                   density={density}
                   fullHeight
                   emptyMessage="No tasks. Add a new task to view."
@@ -3068,6 +3264,8 @@ export default function App() {
               onToggleSubtask={toggleSubtask}
               onDeleteSubtask={deleteSubtask}
               onStartPomodoro={pomodoroEnabled ? openPomodoroTimer : null}
+              onToggleWallPin={(task) => toggleWallPin('task', task)}
+              wallPinnedIds={wallPinnedIds}
               recurringSeries={recurringSeries}
               pomodoroRunningState={pomodoroEnabled ? pomodoroRunningState : { isRunning: false, currentTask: null, timeLeft: null, phase: null, totalTime: null }}
             />
@@ -3104,6 +3302,8 @@ export default function App() {
               onToggleSubtask={toggleSubtask}
               onDeleteSubtask={deleteSubtask}
               onStartPomodoro={pomodoroEnabled ? openPomodoroTimer : null}
+              onToggleWallPin={(task) => toggleWallPin('task', task)}
+              wallPinnedIds={wallPinnedIds}
               density={density}
               onAddTask={() => openAddModal(selectedDate)}
               onOpenNotes={() => {
@@ -3218,6 +3418,8 @@ export default function App() {
                 updatedAt: new Date().toISOString(),
               });
             }}
+            wallPinnedIds={wallPinnedIds}
+            onToggleWallPin={(note) => toggleWallPin('note', note)}
             onOpenSnippetEditor={(id) => { 
               // Close other drawers to avoid conflicts
               setJournalDrawerOpen(false);
@@ -3240,6 +3442,8 @@ export default function App() {
             reminderLoading={journalReminderLoading}
             reminderSaving={journalReminderSaving}
             onSaveReminder={saveJournalReminder}
+            wallPinnedIds={wallPinnedIds}
+            onToggleWallPin={(entry) => toggleWallPin('journal', entry)}
             onOpenJournalEditor={(id, targetDateKey = keyFor(new Date())) => {
               setShowNotes(false);
               setSnippetsDrawerOpen(false);
@@ -3262,6 +3466,54 @@ export default function App() {
             user={user} 
             initialMoments={momentsCache}
             onMomentsChanged={(moments) => setMomentsCache(moments)}
+            wallPinnedIds={wallPinnedIds}
+            onToggleWallPin={(moment) => toggleWallPin('moment', moment)}
+          />
+        </LazyTab>
+
+        <LazyTab show={activeTab === 'wall'} className="w-full flex flex-col">
+          <WallPage
+            pins={wallPins}
+            notes={snippetsCache}
+            moments={momentsCache}
+            journals={journalsCache}
+            tasksMap={tasksMap}
+            loadedMonthKeys={loadedMonthKeys}
+            requireLoadedTaskMonths={!!user}
+            onTogglePin={toggleWallPin}
+            onMovePin={moveWallPinBy}
+            onToggleTask={toggleDone}
+            onOpenPin={(card) => {
+              if (!card?.pin) return;
+              if (card.pin.itemType === 'note') {
+                setActiveTab('notes');
+                setSnippetsDrawerId(card.pin.itemId);
+                setSnippetsDrawerOpen(true);
+                return;
+              }
+              if (card.pin.itemType === 'journal') {
+                setActiveTab('journal');
+                setJournalInitialDateKey(card.dateKey || card.pin.dateKey || keyFor(new Date()));
+                setJournalDrawerId(card.pin.itemId);
+                setJournalDrawerOpen(true);
+                return;
+              }
+              if (card.pin.itemType === 'moment') {
+                setActiveTab('moments');
+                setTimeout(() => {
+                  const momentElement = document.getElementById(`moment-${card.pin.itemId}`);
+                  if (momentElement) momentElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }, 100);
+                return;
+              }
+              if (card.pin.itemType === 'task' && card.dateKey) {
+                const date = parseISO(card.dateKey);
+                setSelectedDate(date);
+                setCursor(date);
+                setActiveTab('tasks');
+                if (card.item) openEditModal(card.item);
+              }
+            }}
           />
         </LazyTab>
 
@@ -3322,6 +3574,8 @@ export default function App() {
           onAddSubtask={addSubtask}
           onToggleSubtask={toggleSubtask}
           onDeleteSubtask={deleteSubtask}
+          onToggleWallPin={(task) => toggleWallPin('task', task)}
+          wallPinnedIds={wallPinnedIds}
           density={density}
           scope={currentView === 'week' || currentView === 'weeknew' ? 'week' : 'month'}
           recurringSeries={recurringSeries}
@@ -3391,6 +3645,8 @@ export default function App() {
           onUpsertSnippet={upsertSnippetLocal}
           onDeleteSnippet={deleteSnippetLocal}
           onSnippetsChanged={() => {}}
+          wallPinned={!!(snippetsDrawerId && wallPinnedIds.has(`note:${snippetsDrawerId}`))}
+          onToggleWallPin={(note) => toggleWallPin('note', note)}
         />
 
         <JournalDrawer
@@ -3526,7 +3782,7 @@ export default function App() {
                           strokeWidth={2}
                           className={pulsing ? "animate-[iconPulse_0.3s_ease-out]" : ""}
                         />
-                        <span className="text-[10px] font-semibold truncate max-w-full px-0.5">{label}</span>
+                        <span className="text-[9px] font-semibold leading-none max-w-full px-0.5">{label}</span>
                       </button>
                     );
                   })}
@@ -3556,7 +3812,7 @@ export default function App() {
                               strokeWidth={2}
                               className={iconAnimation.tab === id ? "animate-[iconPulse_0.3s_ease-out]" : ""}
                             />
-                            <span className="text-[10px] font-semibold truncate max-w-full px-0.5">{label}</span>
+                            <span className="text-[9px] font-semibold leading-none max-w-full px-0.5">{label}</span>
                           </div>
                         ))}
                       </div>

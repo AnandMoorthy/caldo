@@ -33,7 +33,9 @@ export default function WeekView({
   onDeleteSubtask,
   onStartPomodoro,
   recurringSeries = [],
-  pomodoroRunningState = { isRunning: false, currentTask: null, timeLeft: null, phase: null, totalTime: null }
+  pomodoroRunningState = { isRunning: false, currentTask: null, timeLeft: null, phase: null, totalTime: null },
+  onToggleWallPin = null,
+  wallPinnedIds = null,
 }) {
   const openNotesForDay = (day) => {
     if (onOpenNotes) onOpenNotes(day);
@@ -396,6 +398,8 @@ export default function WeekView({
                     onToggleSubtask={onToggleSubtask}
                     onDeleteSubtask={onDeleteSubtask}
                     onStartPomodoro={onStartPomodoro}
+                    onToggleWallPin={onToggleWallPin}
+                    wallPinnedIds={wallPinnedIds}
                     density="minified"
                     fullHeight
                     emptyMessage={showExpandedContent ? "No tasks for this day" : ""}

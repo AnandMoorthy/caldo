@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Pencil, Check, Trash, ChevronDown, ChevronRight, Plus, RefreshCcw, Timer, Loader2 } from "lucide-react";
+import { Pencil, Check, Trash, ChevronDown, ChevronRight, Plus, RefreshCcw, Timer, Loader2, Pin } from "lucide-react";
 import { format, parseISO, isAfter, startOfDay } from "date-fns";
 import { generateId } from "../utils/uid";
 import { formatRecurrenceInfo, getRecurrenceIcon } from "../utils/recurrence";
@@ -61,7 +61,7 @@ function useScrollOverflow(ref, deps = []) {
   return overflow;
 }
 
-function TaskCard({ t, onDragStartTask, onToggleDone, onOpenEditModal, onDeleteTask, onAddSubtask, onToggleSubtask, onDeleteSubtask, onStartPomodoro, showDueDate = false, density = 'normal', recurringSeries = [], pomodoroRunningState = { isRunning: false, currentTask: null, timeLeft: null, phase: null, totalTime: null }, hidePriorityLabel = false, hideSubtaskButton = false, hideActions = false, wrapTitle = false }) {
+function TaskCard({ t, onDragStartTask, onToggleDone, onOpenEditModal, onDeleteTask, onAddSubtask, onToggleSubtask, onDeleteSubtask, onStartPomodoro, onToggleWallPin = null, wallPinned = false, showDueDate = false, density = 'normal', recurringSeries = [], pomodoroRunningState = { isRunning: false, currentTask: null, timeLeft: null, phase: null, totalTime: null }, hidePriorityLabel = false, hideSubtaskButton = false, hideActions = false, wrapTitle = false }) {
   const hasSubtasks = Array.isArray(t.subtasks) && t.subtasks.length > 0;
   const completedSubtasks = hasSubtasks ? t.subtasks.filter((st) => st.done).length : 0;
   const totalSubtasks = hasSubtasks ? t.subtasks.length : 0;
@@ -153,6 +153,22 @@ function TaskCard({ t, onDragStartTask, onToggleDone, onOpenEditModal, onDeleteT
       >
         <Pencil size={iconSize} />
       </button>
+      {onToggleWallPin && (
+        <button
+          type="button"
+          onClick={() => onToggleWallPin(t)}
+          className={`${actionBtn} ${
+            wallPinned
+              ? 'text-violet-600 dark:text-violet-300 bg-violet-50 dark:bg-violet-950/40'
+              : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+          }`}
+          data-tip={wallPinned ? "Unpin from wall" : "Pin to wall"}
+          aria-label={wallPinned ? "Unpin from wall" : "Pin to wall"}
+          aria-pressed={wallPinned}
+        >
+          <Pin size={iconSize} className={wallPinned ? "fill-current" : ""} />
+        </button>
+      )}
       {onStartPomodoro && !isDone && (
         <button
           type="button"
@@ -441,7 +457,7 @@ function TaskCard({ t, onDragStartTask, onToggleDone, onOpenEditModal, onDeleteT
   );
 }
 
-export default function TaskList({ tasks, onDragStartTask, onToggleDone, onOpenEditModal, onDeleteTask, onAddSubtask, onToggleSubtask, onDeleteSubtask, onStartPomodoro, fullHeight = false, showDueDate = false, density = 'normal', emptyMessage = null, recurringSeries = [], pomodoroRunningState = { isRunning: false, currentTask: null, timeLeft: null, phase: null, totalTime: null }, hidePriorityLabel = false, hideSubtaskButton = false, hideActions = false, wrapTitle = false, loading = false }) {
+export default function TaskList({ tasks, onDragStartTask, onToggleDone, onOpenEditModal, onDeleteTask, onAddSubtask, onToggleSubtask, onDeleteSubtask, onStartPomodoro, onToggleWallPin = null, wallPinnedIds = null, fullHeight = false, showDueDate = false, density = 'normal', emptyMessage = null, recurringSeries = [], pomodoroRunningState = { isRunning: false, currentTask: null, timeLeft: null, phase: null, totalTime: null }, hidePriorityLabel = false, hideSubtaskButton = false, hideActions = false, wrapTitle = false, loading = false }) {
   const scrollRef = useRef(null);
   const taskCount = Array.isArray(tasks) ? tasks.length : 0;
   const overflow = useScrollOverflow(scrollRef, [taskCount, density, loading, fullHeight, hideActions, wrapTitle]);
@@ -491,6 +507,8 @@ export default function TaskList({ tasks, onDragStartTask, onToggleDone, onOpenE
             onToggleSubtask={onToggleSubtask}
             onDeleteSubtask={onDeleteSubtask}
             onStartPomodoro={onStartPomodoro}
+            onToggleWallPin={onToggleWallPin}
+            wallPinned={!!(wallPinnedIds && wallPinnedIds.has && wallPinnedIds.has(`task:${t.id}`))}
             showDueDate={showDueDate}
             density={density}
             recurringSeries={recurringSeries}

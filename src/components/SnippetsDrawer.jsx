@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Trash2, Copy, Pin, PinOff, Loader2, Share2, ExternalLink, Pencil } from "lucide-react";
 import RichTextEditor from "./RichTextEditor";
+import PinToWallButton from "./PinToWallButton.jsx";
 import { generateId } from "../utils/uid";
 
 function findLocalSnippet(list, id) {
@@ -23,6 +24,8 @@ export default function SnippetsDrawer({
   dateLabel = '',
   onGoToDay,
   onNotesChanged,
+  wallPinned = false,
+  onToggleWallPin = null,
 }) {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -557,6 +560,12 @@ export default function SnippetsDrawer({
                     {pinned ? <Pin size={14} /> : <PinOff size={14} />}
                     <span className="hidden sm:inline">{pinned ? 'Pinned' : 'Pin'}</span>
                   </button>
+                )}
+                {type === 'snippet' && selectedId && selectedId !== '__new__' && onToggleWallPin && (
+                  <PinToWallButton
+                    pinned={wallPinned}
+                    onClick={() => onToggleWallPin({ id: selectedId, title, content })}
+                  />
                 )}
                 {type === 'snippet' && user && (
                   <button

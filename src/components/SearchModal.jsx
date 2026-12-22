@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Search, Calendar, StickyNote, CheckCircle, Circle, Clock, Heart, BookOpenText } from "lucide-react";
+import { Search, Calendar, StickyNote, CheckCircle, Circle, Clock, Heart, BookOpenText, Pin } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { highlightText } from "../utils/search.js";
 
@@ -107,7 +107,7 @@ export default function SearchModal({
           <input
             ref={inputRef}
             type="text"
-            placeholder="Search tasks, notes, journals, and moments..."
+            placeholder="Search tasks, notes, journals, moments, and wall..."
             value={query}
             onChange={(e) => onQueryChange(e.target.value)}
             className="w-full pl-10 pr-4 py-3 text-base bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent dark:text-white"
@@ -155,6 +155,7 @@ function SearchResult({ result, isSelected, query, onClick }) {
     if (result.type === 'journal') return <BookOpenText size={16} />;
     if (result.type === 'note') return <StickyNote size={16} />;
     if (result.type === 'moment') return <Heart size={16} />;
+    if (result.type === 'wall') return <Pin size={16} />;
     if (result.completed) return <CheckCircle size={16} />;
     return <Circle size={16} />;
   };
@@ -164,6 +165,7 @@ function SearchResult({ result, isSelected, query, onClick }) {
     if (result.type === 'journal') return 'text-cyan-500';
     if (result.type === 'note') return 'text-blue-500';
     if (result.type === 'moment') return 'text-pink-500';
+    if (result.type === 'wall') return 'text-violet-500';
     if (result.priority === 'high') return 'text-red-500';
     if (result.priority === 'low') return 'text-green-500';
     return 'text-amber-500';
@@ -198,6 +200,7 @@ function SearchResult({ result, isSelected, query, onClick }) {
                result.type === 'snippet' ? (result.title || 'Note') : 
                result.type === 'journal' ? (result.title || 'Journal Entry') :
                result.type === 'moment' ? 'Moment' : 
+               result.type === 'wall' ? (result.title || 'Wall pin') :
                result.title}
             </span>
             {result.type === 'task' && result.priority && (
@@ -238,6 +241,8 @@ function SearchResult({ result, isSelected, query, onClick }) {
                 <span className="text-emerald-500">• Energy {result.energyLevel}/5</span>
               ) : null}
             </div>
+          ) : result.type === 'wall' ? (
+            <div className="text-xs text-slate-500 dark:text-slate-400">On your wall</div>
           ) : result.type === 'moment' ? (
             <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
               <Calendar size={12} />

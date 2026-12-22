@@ -12,6 +12,8 @@ export const HABBITS_KEY = "caldo_v2_habbits";
 export const JOURNALS_KEY = "caldo_v2_journals";
 export const MOMENTS_KEY = "caldo_v2_moments";
 export const MOMENT_CATEGORIES_KEY = "caldo_v2_moment_categories";
+export const WALL_PINS_KEY = "caldo_v2_wall_pins";
+export const WALL_PINS_SYNCED_KEY = "caldo_v2_wall_pins_synced";
 
 /** Normalize Firestore Timestamp / Date / ISO into an ISO string for localStorage. */
 export function toStorageTimestamp(value) {
@@ -275,6 +277,25 @@ export function saveHabbits(items) {
   try {
     const safe = Array.isArray(items) ? items : [];
     localStorage.setItem(HABBITS_KEY, JSON.stringify(safe));
+  } catch {}
+}
+
+export function loadWallPins() {
+  return loadJsonArray(WALL_PINS_KEY);
+}
+
+export function saveWallPins(items) {
+  saveJsonArray(WALL_PINS_KEY, items);
+}
+
+export function loadWallPinSyncedIds() {
+  return loadJsonArray(WALL_PINS_SYNCED_KEY).map((id) => String(id));
+}
+
+export function saveWallPinSyncedIds(ids) {
+  try {
+    const safe = Array.isArray(ids) ? ids.map((id) => String(id)) : [];
+    localStorage.setItem(WALL_PINS_SYNCED_KEY, JSON.stringify(safe));
   } catch {}
 }
 
