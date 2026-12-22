@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import Masonry from "react-masonry-css";
 import { format, parseISO } from "date-fns";
 import {
@@ -94,11 +94,106 @@ export default function WallPage({
   requireLoadedTaskMonths = false,
   onTogglePin,
   onMovePin,
+  onReorderPin,
   onOpenPin,
   onToggleTask,
 }) {
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [draggingId, setDraggingId] = useState(null);
+  const [dropId, setDropId] = useState(null);
+  const dragRef = useRef(null);
+  const suppressClickRef = useRef(false);
   const sorted = useMemo(() => sortWallPins(pins), [pins]);
+
+  function cardIdFromPoint(x, y) {
+    const node = document.elementFromPoint(x, y);
+    const card = node && node.closest ? node.closest("[data-wall-pin]") : null;
+    return card ? card.getAttribute("data-wall-pin") : null;
+  }
+
+  function stopDragTracking(drag) {
+    if (!drag?.onMove) return;
+    window.removeEventListener("pointermove", drag.onMove);
+    window.removeEventListener("touchmove", drag.onTouchMove);
+    window.removeEventListener("pointerup", drag.onUp);
+    window.removeEventListener("pointercancel", drag.onCancel);
+  }
+
+  function endDrag(commit) {
+    const drag = dragRef.current;
+    dragRef.current = null;
+    if (drag?.holdTimer) window.clearTimeout(drag.holdTimer);
+    stopDragTracking(drag);
+    delete document.documentElement.dataset.wallDragging;
+    const card = drag?.id ? document.getElementById(`wall-pin-${drag.id}`) : null;
+    if (card) card.style.touchAction = "";
+    setDraggingId(null);
+    setDropId(null);
+    if (drag?.active && drag.moved) suppressClickRef.current = true;
+    if (!commit || !drag?.active || !drag.moved || !drag.targetId || drag.targetId === drag.id) return;
+    onReorderPin && onReorderPin(drag.id, drag.targetId);
+  }
+
+  function onCardPointerDown(event, pinId) {
+    if (event.button != null && event.button !== 0) return;
+    if (event.target.closest("[data-wall-action]")) return;
+    suppressClickRef.current = false;
+    const touch = event.pointerType === "touch";
+    const drag = {
+      id: pinId,
+      x: event.clientX,
+      y: event.clientY,
+      active: false,
+      moved: false,
+      targetId: null,
+      holdTimer: null,
+    };
+    drag.onMove = (moveEvent) => {
+      if (dragRef.current !== drag) return;
+      const distance = Math.hypot(moveEvent.clientX - drag.x, moveEvent.clientY - drag.y);
+      if (!drag.active) {
+        if (touch && distance > 10 && drag.holdTimer) {
+          window.clearTimeout(drag.holdTimer);
+          drag.holdTimer = null;
+          dragRef.current = null;
+          stopDragTracking(drag);
+        } else if (!touch && distance > 6) {
+          drag.active = true;
+          drag.moved = true;
+          document.documentElement.dataset.wallDragging = "1";
+          setDraggingId(pinId);
+        }
+        if (!drag.active) return;
+      }
+      if (distance > 6) drag.moved = true;
+      if (moveEvent.cancelable) moveEvent.preventDefault();
+      const targetId = cardIdFromPoint(moveEvent.clientX, moveEvent.clientY);
+      drag.targetId = targetId && targetId !== drag.id ? targetId : null;
+      setDropId(drag.targetId);
+    };
+    drag.onUp = () => endDrag(true);
+    drag.onCancel = () => endDrag(false);
+    dragRef.current = drag;
+    drag.onTouchMove = (touchEvent) => {
+      if (dragRef.current !== drag || !drag.active) return;
+      if (touchEvent.cancelable) touchEvent.preventDefault();
+    };
+    window.addEventListener("pointermove", drag.onMove, { passive: false });
+    window.addEventListener("touchmove", drag.onTouchMove, { passive: false });
+    window.addEventListener("pointerup", drag.onUp);
+    window.addEventListener("pointercancel", drag.onCancel);
+    if (touch) {
+      drag.holdTimer = window.setTimeout(() => {
+        if (dragRef.current !== drag) return;
+        drag.active = true;
+        document.documentElement.dataset.wallDragging = "1";
+        setDraggingId(pinId);
+        const card = document.getElementById(`wall-pin-${pinId}`);
+        if (card) card.style.touchAction = "none";
+      }, 280);
+    }
+  }
+
   const cards = useMemo(
     () =>
       sorted
@@ -117,7 +212,7 @@ export default function WallPage({
   );
 
   return (
-    <main className="wall-board relative flex min-h-full w-full flex-col px-4 pb-[calc(var(--content-pb)+1.25rem)] pt-4 sm:px-8 sm:pb-8 sm:pt-5">
+    <main className={`wall-board relative flex min-h-full w-full flex-col px-4 pb-[calc(var(--content-pb)+1.25rem)] pt-4 sm:px-8 sm:pb-8 sm:pt-5 ${draggingId ? "wall-board-dragging" : ""}`}>
       <div className="relative z-10 mb-7 flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-slate-500 dark:text-slate-400">
@@ -129,6 +224,9 @@ export default function WallPage({
           <p className="mt-1 max-w-sm text-sm text-slate-600 dark:text-slate-300">
             Notes, moments, tasks, and journal pages stay pinned here. The originals stay where they are.
           </p>
+          {cards.length > 1 ? (
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Drag a card to rearrange the wall.</p>
+          ) : null}
         </div>
         <button
           type="button"
@@ -174,11 +272,14 @@ export default function WallPage({
               <article
                 key={card.pin.id}
                 id={`wall-pin-${card.pin.id}`}
-                className={`wall-pin-card relative mb-8 px-4 pb-4 pt-7 sm:mb-10 ${meta.paper}`}
+                data-wall-pin={card.pin.id}
+                className={`wall-pin-card relative mb-8 px-4 pb-4 pt-7 sm:mb-10 ${meta.paper} ${draggingId === card.pin.id ? "wall-pin-dragging" : ""} ${dropId === card.pin.id ? "wall-pin-drop" : ""}`}
                 style={{
                   "--wall-tilt": `${tiltFor(card.pin.id)}deg`,
                   marginTop: dropFor(card.pin.id),
+                  touchAction: draggingId ? "none" : "pan-y",
                 }}
+                onPointerDown={(event) => onCardPointerDown(event, card.pin.id)}
               >
                 <PushPin color={meta.pin} />
                 <span className={`pointer-events-none absolute left-3 top-3 h-3 w-10 -rotate-6 ${meta.tape}`} aria-hidden />
@@ -195,6 +296,7 @@ export default function WallPage({
                       onClick={() => onMovePin && onMovePin(card.pin.id, -1)}
                       disabled={index === 0}
                       className="inline-flex h-10 w-10 items-center justify-center rounded-full text-[#3b2918] opacity-80 hover:bg-black/5 hover:opacity-100 disabled:opacity-30 sm:h-8 sm:w-8"
+                      data-wall-action="move"
                       aria-label="Move earlier"
                     >
                       <ChevronLeft size={15} />
@@ -204,6 +306,7 @@ export default function WallPage({
                       onClick={() => onMovePin && onMovePin(card.pin.id, 1)}
                       disabled={index === cards.length - 1}
                       className="inline-flex h-10 w-10 items-center justify-center rounded-full text-[#3b2918] opacity-80 hover:bg-black/5 hover:opacity-100 disabled:opacity-30 sm:h-8 sm:w-8"
+                      data-wall-action="move"
                       aria-label="Move later"
                     >
                       <ChevronRight size={15} />
@@ -213,7 +316,13 @@ export default function WallPage({
 
                 <button
                   type="button"
-                  onClick={() => onOpenPin && onOpenPin(card)}
+                  onClick={() => {
+                    if (suppressClickRef.current) {
+                      suppressClickRef.current = false;
+                      return;
+                    }
+                    onOpenPin && onOpenPin(card);
+                  }}
                   className="mt-3 block w-full text-left"
                 >
                   {isMoment ? (
@@ -235,6 +344,7 @@ export default function WallPage({
                     <button
                       type="button"
                       onClick={() => onToggleTask && onToggleTask(card.item)}
+                      data-wall-action="done"
                       className="inline-flex h-10 items-center gap-1.5 rounded-full px-2 text-xs font-semibold hover:bg-black/5 sm:h-8"
                     >
                       <span className={`inline-flex h-4 w-4 items-center justify-center rounded-sm border-2 ${card.done ? "border-emerald-800 bg-emerald-800 text-white" : "border-[#1d3b28] bg-white/80"}`}>
@@ -246,6 +356,7 @@ export default function WallPage({
                   <button
                     type="button"
                     onClick={() => onTogglePin && onTogglePin(card.pin.itemType, card.item || { id: card.pin.itemId, dateKey: card.pin.dateKey })}
+                    data-wall-action="unpin"
                     className="ml-auto inline-flex h-10 items-center rounded-full px-3 text-xs font-semibold text-[#3b2918] opacity-90 hover:bg-black/5 hover:opacity-100 sm:h-8"
                   >
                     Unpin

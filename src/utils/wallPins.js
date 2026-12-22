@@ -238,6 +238,22 @@ export function pruneWallPins(pins, sources = {}) {
   return { kept: sortWallPins(kept), removed };
 }
 
+export function reorderWallPin(pins, pinId, targetId) {
+  const list = sortWallPins(normalizeWallPins(pins));
+  const from = list.findIndex((pin) => pin.id === pinId);
+  const target = list.findIndex((pin) => pin.id === targetId);
+  if (from < 0 || target < 0 || from === target) return list;
+  const next = list.slice();
+  const [moved] = next.splice(from, 1);
+  next.splice(target, 0, moved);
+  const now = new Date().toISOString();
+  return next.map((pin, index) => {
+    const order = index + 1;
+    if (pin.order === order) return pin;
+    return { ...pin, order, updatedAt: now };
+  });
+}
+
 export function moveWallPin(pins, pinId, direction) {
   const list = sortWallPins(normalizeWallPins(pins));
   const index = list.findIndex((pin) => pin.id === pinId);

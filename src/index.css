@@ -162,7 +162,14 @@ button, a, [role="button"], input, select, textarea { touch-action: manipulation
   min-height: 100%;
 }
 
+.wall-board-dragging,
+.wall-board-dragging * {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 .wall-pin-card {
+  cursor: grab;
   transform: rotate(var(--wall-tilt, 0deg));
   transform-origin: top center;
   transition: transform 160ms ease, box-shadow 160ms ease;
@@ -205,6 +212,19 @@ button, a, [role="button"], input, select, textarea { touch-action: manipulation
     linear-gradient(90deg, transparent 0 18px, rgba(180, 70, 70, 0.28) 18px 19px, transparent 19px),
     repeating-linear-gradient(transparent 0 26px, rgba(120, 90, 50, 0.16) 26px 27px);
   background-position: 0 0, 0 3.5rem;
+}
+
+.wall-pin-dragging {
+  cursor: grabbing;
+  opacity: 0.62;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.wall-pin-drop {
+  outline: 2px dashed rgb(var(--c-indigo-500));
+  outline-offset: 4px;
+  z-index: 4;
 }
 
 .wall-pin-card:hover,

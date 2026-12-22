@@ -40,6 +40,7 @@ export default function usePullToRefresh(containerRef, { onRefresh, threshold = 
     }
 
     function onTouchStart(e) {
+      if (document.documentElement.dataset.wallDragging === "1") return;
       if (refreshingRef.current || e.touches.length !== 1) return;
       const scroller = scrollParent(e.target);
       if ((scroller.scrollTop || 0) > 1) {
@@ -52,6 +53,11 @@ export default function usePullToRefresh(containerRef, { onRefresh, threshold = 
     }
 
     function onTouchMove(e) {
+      if (document.documentElement.dataset.wallDragging === "1") {
+        pullingRef.current = false;
+        setPullDistance(0);
+        return;
+      }
       if (!pullingRef.current || startYRef.current == null || refreshingRef.current) return;
       const scroller = scrollParent(e.target);
       if ((scroller.scrollTop || 0) > 1) {

@@ -50,7 +50,7 @@ import { createMomentRepository } from "./services/repositories/momentRepository
 import { createJournalRepository } from "./services/repositories/journalRepository";
 import { createHabitRepository } from "./services/repositories/habitRepository";
 import { createWallPinRepository } from "./services/repositories/wallPinRepository";
-import { buildWallPin, findWallPin, moveWallPin, nextWallOrder, normalizeWallPins, pruneWallPins, reconcileWallPins, resolveWallPin, wallPinsNeedingUpload } from "./utils/wallPins";
+import { buildWallPin, findWallPin, moveWallPin, nextWallOrder, normalizeWallPins, pruneWallPins, reconcileWallPins, reorderWallPin, resolveWallPin, wallPinsNeedingUpload } from "./utils/wallPins";
 import { materializeSeries, mergeDayWithRecurring, occurrenceDateKeyForTask, omitExcludedRecurringTasks, unionSeriesExceptions, withOccurrenceException } from "./utils/recurrence";
 import { exportAllCaldoData } from "./utils/exportData";
 import { sortTasksForDay, withCompletionStamp } from "./utils/taskSort";
@@ -229,6 +229,12 @@ export default function App() {
 
   const moveWallPinBy = useCallback((pinId, direction) => {
     const next = moveWallPin(wallPinsRef.current, pinId, direction);
+    persistWallPins(next);
+    next.forEach((pin) => syncWallPinToCloud(pin));
+  }, [persistWallPins, syncWallPinToCloud]);
+
+  const reorderWallPinTo = useCallback((pinId, targetId) => {
+    const next = reorderWallPin(wallPinsRef.current, pinId, targetId);
     persistWallPins(next);
     next.forEach((pin) => syncWallPinToCloud(pin));
   }, [persistWallPins, syncWallPinToCloud]);
@@ -3482,6 +3488,7 @@ export default function App() {
             requireLoadedTaskMonths={!!user}
             onTogglePin={toggleWallPin}
             onMovePin={moveWallPinBy}
+            onReorderPin={reorderWallPinTo}
             onToggleTask={toggleDone}
             onOpenPin={(card) => {
               if (!card?.pin) return;

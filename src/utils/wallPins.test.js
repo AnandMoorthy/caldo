@@ -6,6 +6,7 @@ import {
   buildWallPin,
   findWallPin,
   moveWallPin,
+  reorderWallPin,
   normalizeWallPins,
   pruneWallPins,
   reconcileWallPins,
@@ -94,6 +95,24 @@ const task = { id: "t1", title: "Call mom", notes: "After lunch", dateKey: "2026
   ];
   const moved = moveWallPin(pins, "moment:m1", -1);
   assert(moved[0].id === "moment:m1" && moved[1].id === "note:n1", "moving a pin earlier swaps order");
+}
+
+{
+  const pins = [
+    buildWallPin("note", note, { order: 1 }),
+    buildWallPin("moment", moment, { order: 2 }),
+    buildWallPin("journal", journal, { order: 3 }),
+  ];
+  const moved = reorderWallPin(pins, "note:n1", "journal:2026-12-22");
+  assert(
+    moved.map((pin) => pin.id).join(",") === "moment:m1,journal:2026-12-22,note:n1",
+    "dragging a pin onto a later pin takes that pin's place"
+  );
+  assert(moved[1].order === 2, "reordered pins get fresh order numbers");
+  const unchanged = reorderWallPin(pins, "note:n1", "note:n1");
+  assert(unchanged[0].id === "note:n1", "dropping a pin on itself leaves the order alone");
+  const adjacent = reorderWallPin(pins, "note:n1", "moment:m1");
+  assert(adjacent[0].id === "moment:m1" && adjacent[1].id === "note:n1", "dragging onto the next pin swaps those two pins");
 }
 
 {
