@@ -20,6 +20,7 @@ import {
   Target,
   Flame,
   Pin,
+  LayoutGrid,
   Share2,
   Settings,
 } from "lucide-react";
@@ -68,7 +69,7 @@ export default function HelpPage({ open, onClose, pomodoroEnabled = true }) {
     { id: "notes", label: "Notes", icon: FileText },
     { id: "journal", label: "Journal", icon: BookOpenText },
     { id: "moments", label: "Moments", icon: Sparkles },
-    { id: "wall", label: "Wall", icon: Pin },
+    { id: "wall", label: "Wall", icon: LayoutGrid },
     { id: "habits", label: "Habits", icon: Target },
     { id: "shortcuts", label: "Shortcuts", icon: Keyboard },
     { id: "features", label: "Features", icon: Info },
@@ -160,7 +161,7 @@ export default function HelpPage({ open, onClose, pomodoroEnabled = true }) {
 
         <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
           <div className="inline-flex items-center justify-center w-10 h-10 rounded-lg bg-violet-100 dark:bg-violet-900/30 mb-3">
-            <Pin size={20} className="text-violet-600 dark:text-violet-400" />
+            <LayoutGrid size={20} className="text-violet-600 dark:text-violet-400" />
           </div>
           <h3 className="font-semibold text-slate-900 dark:text-slate-100 mb-2">Wall</h3>
           <p className="text-sm text-slate-600 dark:text-slate-300">

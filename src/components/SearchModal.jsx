@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Search, Calendar, StickyNote, CheckCircle, Circle, Clock, Heart, BookOpenText, Pin } from "lucide-react";
+import { Search, Calendar, StickyNote, CheckCircle, Circle, Clock, Heart, BookOpenText, LayoutGrid } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { highlightText } from "../utils/search.js";
 
@@ -155,7 +155,7 @@ function SearchResult({ result, isSelected, query, onClick }) {
     if (result.type === 'journal') return <BookOpenText size={16} />;
     if (result.type === 'note') return <StickyNote size={16} />;
     if (result.type === 'moment') return <Heart size={16} />;
-    if (result.type === 'wall') return <Pin size={16} />;
+    if (result.type === 'wall') return <LayoutGrid size={16} />;
     if (result.completed) return <CheckCircle size={16} />;
     return <Circle size={16} />;
   };

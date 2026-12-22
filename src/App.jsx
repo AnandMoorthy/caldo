@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useState, useRef, useCallback } from "react";
 import { format, addMonths, subMonths, startOfMonth, endOfMonth, startOfWeek, endOfWeek, addDays, parseISO, isAfter, startOfDay, isToday } from "date-fns";
 import { motion, useReducedMotion } from "framer-motion";
-import { Plus, Check, StickyNote, List, Grip, Minimize2, CheckSquare, Sparkles, Target, BookOpenText, Loader2, Home, Pin } from "lucide-react";
+import { Plus, Check, StickyNote, List, Grip, Minimize2, CheckSquare, Sparkles, Target, BookOpenText, Loader2, Home, LayoutGrid } from "lucide-react";
 import usePullToRefresh from "./hooks/usePullToRefresh";
 import { useJournalReminder } from "./hooks/useJournalReminder";
 import { auth, db, googleProvider, firebase } from "./firebase";
@@ -62,7 +62,7 @@ const MOBILE_TABS = [
   { id: 'notes', label: 'Notes', Icon: StickyNote },
   { id: 'journal', label: 'Journal', Icon: BookOpenText },
   { id: 'moments', label: 'Moments', Icon: Sparkles },
-  { id: 'wall', label: 'Wall', Icon: Pin },
+  { id: 'wall', label: 'Wall', Icon: LayoutGrid },
   { id: 'habits', label: 'Habits', Icon: Target },
 ];
 
