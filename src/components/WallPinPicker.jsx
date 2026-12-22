@@ -166,7 +166,7 @@ export default function WallPinPicker({
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium text-slate-900 dark:text-slate-100">{row.title}</span>
                     <span className="mt-0.5 block truncate text-xs text-slate-500 dark:text-slate-400">
-                      {row.preview || row.meta}
+                      {row.preview && row.preview !== row.title ? row.preview : row.meta}
                     </span>
                   </span>
                   <span className={`shrink-0 pt-1 text-xs font-semibold ${isPinned ? "text-violet-600 dark:text-violet-300" : "text-indigo-600 dark:text-indigo-400"}`}>
