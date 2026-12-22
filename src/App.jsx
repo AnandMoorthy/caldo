@@ -3055,9 +3055,9 @@ export default function App() {
     <div className="relative h-dvh overflow-hidden flex flex-row bg-transparent dark:bg-transparent font-sans text-slate-800 dark:text-slate-200">
       <HomeMeshBackground />
       <Sidebar activeTab={activeTab} onChangeTab={setActiveTab} collapsed={sidebarCollapsed} onToggleCollapse={() => setSidebarCollapsed((v) => !v)} />
-      <div className={`relative ${(snippetsDrawerOpen || showNotes || journalDrawerOpen || showAdd || showEdit || showMissed) ? 'z-[60]' : 'z-10'} flex-1 min-w-0 min-h-0 flex flex-col safe-pt ${activeTab === 'wall' ? 'wall-room px-0' : activeTab === 'home' || activeTab === 'overview' ? 'px-0' : 'px-4 sm:px-6 md:px-10'} ${needsIslandPad ? 'sm:pb-[var(--island-pb)]' : ''}`}>
-      <div className={`${activeTab === 'home' || activeTab === 'overview' || activeTab === 'wall' ? 'max-w-none' : 'max-w-7xl'} mx-auto w-full flex-1 flex flex-col min-h-0 ${activeTab === 'wall' ? 'wall-cork gap-0' : activeTab === 'home' || activeTab === 'overview' ? 'gap-0' : 'gap-4 sm:gap-6'}`}>
-        <div className={`flex-shrink-0 w-full sticky top-0 z-40 ${activeTab === 'wall' ? 'wall-chrome' : 'bg-transparent'} ${activeTab === 'home' || activeTab === 'overview' || activeTab === 'wall' ? 'px-3 sm:px-5 md:px-8' : ''}`}>
+      <div className={`relative ${(snippetsDrawerOpen || showNotes || journalDrawerOpen || showAdd || showEdit || showMissed) ? 'z-[60]' : 'z-10'} flex-1 min-w-0 min-h-0 flex flex-col safe-pt ${activeTab === 'home' || activeTab === 'overview' || activeTab === 'wall' ? 'px-0' : 'px-4 sm:px-6 md:px-10'} ${needsIslandPad ? 'sm:pb-[var(--island-pb)]' : ''}`}>
+      <div className={`${activeTab === 'home' || activeTab === 'overview' || activeTab === 'wall' ? 'max-w-none' : 'max-w-7xl'} mx-auto w-full flex-1 flex flex-col min-h-0 ${activeTab === 'home' || activeTab === 'overview' || activeTab === 'wall' ? 'gap-0' : 'gap-4 sm:gap-6'}`}>
+        <div className={`flex-shrink-0 w-full sticky top-0 z-40 bg-transparent ${activeTab === 'home' || activeTab === 'overview' || activeTab === 'wall' ? 'px-3 sm:px-5 md:px-8' : ''}`}>
           <Header
             user={user}
           onSignInWithGoogle={signInWithGoogle}

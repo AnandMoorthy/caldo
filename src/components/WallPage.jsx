@@ -118,24 +118,22 @@ export default function WallPage({
 
   return (
     <main className="wall-board relative flex min-h-full w-full flex-col px-4 pb-[calc(var(--content-pb)+1.25rem)] pt-4 sm:px-8 sm:pb-8 sm:pt-5">
-      <div className="wall-pin-holes pointer-events-none absolute inset-5 z-0" aria-hidden />
-
       <div className="relative z-10 mb-7 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#5c4328] dark:text-[#e7d3b0]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-slate-500 dark:text-slate-400">
             {cards.length === 1 ? "1 pin" : `${cards.length} pins`}
           </p>
-          <h1 className="mt-1 font-serif text-4xl font-semibold tracking-tight text-[#3b2918] dark:text-[#f6ead4] sm:text-5xl">
+          <h1 className="mt-1 font-serif text-4xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 sm:text-5xl">
             Wall
           </h1>
-          <p className="mt-1 max-w-sm text-sm text-[#5c4328] dark:text-[#f3e2c4]">
+          <p className="mt-1 max-w-sm text-sm text-slate-600 dark:text-slate-300">
             Notes, moments, tasks, and journal pages stay pinned here. The originals stay where they are.
           </p>
         </div>
         <button
           type="button"
           onClick={() => setPickerOpen(true)}
-          className="inline-flex h-11 items-center gap-2 rounded-full bg-[#3b2918] px-4 text-sm font-semibold text-[#fff6e4] shadow-[0_8px_18px_rgba(40,24,8,0.28)] hover:bg-[#2c1d10] touch-manipulation dark:bg-[#f3e2c4] dark:text-[#3b2918] dark:hover:bg-white"
+          className="inline-flex h-11 items-center gap-2 rounded-full bg-indigo-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 touch-manipulation"
         >
           <Pin size={15} />
           Pin to wall
