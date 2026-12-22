@@ -117,7 +117,7 @@ export default function WallPage({
   );
 
   return (
-    <main className="wall-board relative flex min-h-full w-full flex-1 flex-col px-4 pb-[calc(var(--content-pb)+0.75rem)] pt-4 sm:px-8 sm:pt-5">
+    <main className="wall-board relative flex min-h-full w-full flex-col px-4 pb-[calc(var(--content-pb)+1.25rem)] pt-4 sm:px-8 sm:pb-8 sm:pt-5">
       <div className="wall-pin-holes pointer-events-none absolute inset-5 z-0" aria-hidden />
 
       <div className="relative z-10 mb-7 flex flex-wrap items-end justify-between gap-3">
@@ -128,7 +128,7 @@ export default function WallPage({
           <h1 className="mt-1 font-serif text-4xl font-semibold tracking-tight text-[#3b2918] dark:text-[#f6ead4] sm:text-5xl">
             Wall
           </h1>
-          <p className="mt-1 max-w-sm text-sm text-[#5c4328]/80 dark:text-[#e7d3b0]/80">
+          <p className="mt-1 max-w-sm text-sm text-[#5c4328] dark:text-[#f3e2c4]">
             Notes, moments, tasks, and journal pages stay pinned here. The originals stay where they are.
           </p>
         </div>
@@ -196,7 +196,7 @@ export default function WallPage({
                       type="button"
                       onClick={() => onMovePin && onMovePin(card.pin.id, -1)}
                       disabled={index === 0}
-                      className="inline-flex h-10 w-10 items-center justify-center rounded-full opacity-60 hover:bg-black/5 hover:opacity-100 disabled:opacity-20 sm:h-8 sm:w-8"
+                      className="inline-flex h-10 w-10 items-center justify-center rounded-full text-[#3b2918] opacity-80 hover:bg-black/5 hover:opacity-100 disabled:opacity-30 sm:h-8 sm:w-8"
                       aria-label="Move earlier"
                     >
                       <ChevronLeft size={15} />
@@ -205,7 +205,7 @@ export default function WallPage({
                       type="button"
                       onClick={() => onMovePin && onMovePin(card.pin.id, 1)}
                       disabled={index === cards.length - 1}
-                      className="inline-flex h-10 w-10 items-center justify-center rounded-full opacity-60 hover:bg-black/5 hover:opacity-100 disabled:opacity-20 sm:h-8 sm:w-8"
+                      className="inline-flex h-10 w-10 items-center justify-center rounded-full text-[#3b2918] opacity-80 hover:bg-black/5 hover:opacity-100 disabled:opacity-30 sm:h-8 sm:w-8"
                       aria-label="Move later"
                     >
                       <ChevronRight size={15} />
@@ -248,7 +248,7 @@ export default function WallPage({
                   <button
                     type="button"
                     onClick={() => onTogglePin && onTogglePin(card.pin.itemType, card.item || { id: card.pin.itemId, dateKey: card.pin.dateKey })}
-                    className="ml-auto inline-flex h-10 items-center rounded-full px-3 text-xs font-semibold opacity-70 hover:bg-black/5 hover:opacity-100 sm:h-8"
+                    className="ml-auto inline-flex h-10 items-center rounded-full px-3 text-xs font-semibold text-[#3b2918] opacity-90 hover:bg-black/5 hover:opacity-100 sm:h-8"
                   >
                     Unpin
                   </button>

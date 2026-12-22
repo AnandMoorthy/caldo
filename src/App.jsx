@@ -3471,7 +3471,7 @@ export default function App() {
           />
         </LazyTab>
 
-        <LazyTab show={activeTab === 'wall'} className="w-full flex flex-1 flex-col min-h-0">
+        <LazyTab show={activeTab === 'wall'} className="w-full flex flex-1 flex-col">
           <WallPage
             pins={wallPins}
             notes={snippetsCache}
