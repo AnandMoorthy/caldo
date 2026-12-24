@@ -1,11 +1,9 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import Masonry from "react-masonry-css";
 import { format, parseISO } from "date-fns";
 import {
   BookOpenText,
   CheckSquare,
-  ChevronLeft,
-  ChevronRight,
   Palette,
   Pin,
   Sparkles,
@@ -53,6 +51,32 @@ function dropFor(id) {
   return drops[hashId(`${id}:drop`) % drops.length];
 }
 
+function liftWallGhost(drag, pinId, x, y) {
+  const card = document.getElementById(`wall-pin-${pinId}`);
+  if (!card || drag.ghost) return;
+  const rect = card.getBoundingClientRect();
+  const ghost = card.cloneNode(true);
+  ghost.removeAttribute("id");
+  ghost.removeAttribute("data-wall-pin");
+  ghost.classList.add("wall-pin-ghost");
+  ghost.classList.remove("wall-pin-dragging", "wall-pin-drop");
+  ghost.style.position = "fixed";
+  ghost.style.left = `${rect.left}px`;
+  ghost.style.top = `${rect.top}px`;
+  ghost.style.width = `${rect.width}px`;
+  ghost.style.zIndex = "90";
+  document.body.appendChild(ghost);
+  drag.ghost = ghost;
+  drag.ghostDx = x - rect.left;
+  drag.ghostDy = y - rect.top;
+}
+
+function moveWallGhost(drag, x, y) {
+  if (!drag?.ghost) return;
+  drag.ghost.style.left = `${x - drag.ghostDx}px`;
+  drag.ghost.style.top = `${y - drag.ghostDy}px`;
+}
+
 function PushPin({ color }) {
   return (
     <span className="wall-pushpin" aria-hidden>
@@ -71,7 +95,6 @@ export default function WallPage({
   loadedMonthKeys = null,
   requireLoadedTaskMonths = false,
   onTogglePin,
-  onMovePin,
   onReorderPin,
   onChangeColor,
   onOpenPin,
@@ -83,6 +106,7 @@ export default function WallPage({
   const [dropId, setDropId] = useState(null);
   const dragRef = useRef(null);
   const suppressClickRef = useRef(false);
+  const slotRectsRef = useRef(new Map());
   const sorted = useMemo(() => sortWallPins(pins), [pins]);
 
   function cardIdFromPoint(x, y) {
@@ -107,6 +131,7 @@ export default function WallPage({
     delete document.documentElement.dataset.wallDragging;
     const card = drag?.id ? document.getElementById(`wall-pin-${drag.id}`) : null;
     if (card) card.style.touchAction = "";
+    if (drag?.ghost) drag.ghost.remove();
     setDraggingId(null);
     setDropId(null);
     if (drag?.active && drag.moved) suppressClickRef.current = true;
@@ -141,12 +166,14 @@ export default function WallPage({
           drag.active = true;
           drag.moved = true;
           document.documentElement.dataset.wallDragging = "1";
+          liftWallGhost(drag, pinId, moveEvent.clientX, moveEvent.clientY);
           setDraggingId(pinId);
         }
         if (!drag.active) return;
       }
       if (distance > 6) drag.moved = true;
       if (moveEvent.cancelable) moveEvent.preventDefault();
+      moveWallGhost(drag, moveEvent.clientX, moveEvent.clientY);
       const targetId = cardIdFromPoint(moveEvent.clientX, moveEvent.clientY);
       drag.targetId = targetId && targetId !== drag.id ? targetId : null;
       setDropId(drag.targetId);
@@ -167,6 +194,7 @@ export default function WallPage({
         if (dragRef.current !== drag) return;
         drag.active = true;
         document.documentElement.dataset.wallDragging = "1";
+        liftWallGhost(drag, pinId, drag.x, drag.y);
         setDraggingId(pinId);
         const card = document.getElementById(`wall-pin-${pinId}`);
         if (card) card.style.touchAction = "none";
@@ -190,6 +218,26 @@ export default function WallPage({
         .filter((card) => card && !card.missing),
     [sorted, notes, moments, journals, tasksMap, loadedMonthKeys, requireLoadedTaskMonths]
   );
+
+  useLayoutEffect(() => {
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const next = new Map();
+    document.querySelectorAll("[data-wall-slot]").forEach((slot) => {
+      const id = slot.getAttribute("data-wall-slot");
+      const rect = slot.getBoundingClientRect();
+      next.set(id, rect);
+      const prev = slotRectsRef.current.get(id);
+      if (!prev || reduceMotion || draggingId) return;
+      const dx = prev.left - rect.left;
+      const dy = prev.top - rect.top;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+      slot.animate(
+        [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0, 0)" }],
+        { duration: 240, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" }
+      );
+    });
+    slotRectsRef.current = next;
+  }, [cards, draggingId]);
 
   return (
     <main className={`wall-board relative flex min-h-full w-full flex-col px-4 pb-[calc(var(--content-pb)+1.25rem)] pt-4 sm:px-8 sm:pb-8 sm:pt-5 ${draggingId ? "wall-board-dragging" : ""}`}>
@@ -243,7 +291,7 @@ export default function WallPage({
           className="relative z-10 -ml-4 flex w-auto sm:-ml-6"
           columnClassName="bg-clip-padding pl-4 sm:pl-6"
         >
-          {cards.map((card, index) => {
+          {cards.map((card) => {
             const meta = TYPE_META[card.pin.itemType] || TYPE_META.note;
             const Icon = meta.icon;
             const paper = wallNoteColor(card.pin);
@@ -251,8 +299,8 @@ export default function WallPage({
             const body = isMoment ? card.preview || card.title : card.title;
             const colorOpen = colorPinId === card.pin.id;
             return (
+              <div key={card.pin.id} data-wall-slot={card.pin.id} className="wall-pin-slot">
               <article
-                key={card.pin.id}
                 id={`wall-pin-${card.pin.id}`}
                 data-wall-pin={card.pin.id}
                 className={`wall-pin-card relative mx-auto mb-6 px-3 pb-3 pt-6 sm:mb-8 ${meta.paper} ${draggingId === card.pin.id ? "wall-pin-dragging" : ""} ${dropId === card.pin.id ? "wall-pin-drop" : ""}`}
@@ -273,29 +321,7 @@ export default function WallPage({
                     <Icon size={11} />
                     {meta.label}
                   </span>
-                  {card.dateKey ? <span className="truncate text-[10px] opacity-60">{formatDay(card.dateKey)}</span> : null}
-                  <div className="wall-pin-tools ml-auto flex items-center">
-                    <button
-                      type="button"
-                      onClick={() => onMovePin && onMovePin(card.pin.id, -1)}
-                      disabled={index === 0}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-full opacity-80 hover:bg-black/5 hover:opacity-100 disabled:opacity-30 sm:h-7 sm:w-7"
-                      data-wall-action="move"
-                      aria-label="Move earlier"
-                    >
-                      <ChevronLeft size={15} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onMovePin && onMovePin(card.pin.id, 1)}
-                      disabled={index === cards.length - 1}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-full opacity-80 hover:bg-black/5 hover:opacity-100 disabled:opacity-30 sm:h-7 sm:w-7"
-                      data-wall-action="move"
-                      aria-label="Move later"
-                    >
-                      <ChevronRight size={15} />
-                    </button>
-                  </div>
+                  {card.dateKey ? <span className="ml-auto truncate text-[10px] opacity-60">{formatDay(card.dateKey)}</span> : null}
                 </div>
 
                 <button
@@ -343,6 +369,23 @@ export default function WallPage({
                         />
                       );
                     })}
+                    <label
+                      data-wall-action="color"
+                      className={`relative inline-flex h-6 w-6 cursor-pointer items-center justify-center overflow-hidden rounded-full border ${paper.id.startsWith("#") ? "border-slate-800 ring-2 ring-slate-800/30" : "border-black/10"}`}
+                      style={{ background: "conic-gradient(#ef4444, #eab308, #22c55e, #3b82f6, #a855f7, #ef4444)" }}
+                      aria-label="Custom paper color"
+                    >
+                      <input
+                        type="color"
+                        data-wall-action="color"
+                        value={paper.paper}
+                        aria-label="Choose any paper color"
+                        className="absolute inset-0 cursor-pointer opacity-0"
+                        onChange={(event) => {
+                          onChangeColor && onChangeColor(card.pin.id, event.target.value);
+                        }}
+                      />
+                    </label>
                   </div>
                 ) : null}
 
@@ -364,7 +407,7 @@ export default function WallPage({
                       data-wall-action="done"
                       className="inline-flex h-10 items-center gap-1.5 rounded-full px-2 text-xs font-semibold hover:bg-black/5 sm:h-8"
                     >
-                      <span className={`inline-flex h-4 w-4 items-center justify-center rounded-sm border-2 ${card.done ? "border-emerald-800 bg-emerald-800 text-white" : "border-[#1d3b28] bg-white/80"}`}>
+                      <span className={`inline-flex h-4 w-4 items-center justify-center rounded-sm border-2 ${card.done ? "border-current bg-black/20 text-white" : "border-current bg-white/70"}`}>
                         {card.done ? "✓" : ""}
                       </span>
                       {card.done ? "Done" : "Mark done"}
@@ -380,6 +423,7 @@ export default function WallPage({
                   </button>
                 </div>
               </article>
+              </div>
             );
           })}
         </Masonry>

@@ -126,7 +126,7 @@ Notes:
   "itemId": "<original item id>",
   "dateKey": "YYYY-MM-DD|null",
   "order": 1,
-  "color": "lemon|peach|pink|mint|sky|lilac|cream",
+  "color": "lemon|peach|pink|mint|sky|lilac|cream|#rrggbb",
   "previewTitle": "Cached title",
   "previewText": "Cached preview",
   "createdAt": "<timestamp>",
