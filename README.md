@@ -53,7 +53,7 @@ The website keeps using the normal Google popup. Journal reminders and the Pomod
 
 ### Wall
 - **Pin existing items**: Pin a note, moment, task, or journal entry to the Wall
-- **Open the original**: A wall card opens the item it points at
+- **Open the original**: A wall card opens that item in a side panel and leaves the Wall in place
 - **Unpin**: Removing a pin leaves the original item in place
 
 ### Search

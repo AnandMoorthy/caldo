@@ -29,6 +29,7 @@ import JournalDrawer from "./components/JournalDrawer.jsx";
 import MomentsPage from "./components/MomentsPage.jsx";
 import HabitTracker from "./components/HabitTracker.jsx";
 import WallPage from "./components/WallPage.jsx";
+import WallMomentDrawer from "./components/WallMomentDrawer.jsx";
 import PublicSnippetView from "./components/PublicSnippetView.jsx";
 import FocusedSnippetView from "./components/FocusedSnippetView.jsx";
 import FocusedDayNoteView from "./components/FocusedDayNoteView.jsx";
@@ -58,11 +59,11 @@ import { mergeTasksMaps, mergeHabbits, mergeItemsById, localItemsNeedingUpload, 
 
 const MOBILE_TABS = [
   { id: 'home', label: 'Home', Icon: Home },
+  { id: 'wall', label: 'Wall', Icon: LayoutGrid },
   { id: 'tasks', label: 'Tasks', Icon: CheckSquare },
   { id: 'notes', label: 'Notes', Icon: StickyNote },
   { id: 'journal', label: 'Journal', Icon: BookOpenText },
   { id: 'moments', label: 'Moments', Icon: Sparkles },
-  { id: 'wall', label: 'Wall', Icon: LayoutGrid },
   { id: 'habits', label: 'Habits', Icon: Target },
 ];
 
@@ -164,6 +165,7 @@ export default function App() {
   const [journalDrawerOpen, setJournalDrawerOpen] = useState(false);
   const [journalDrawerId, setJournalDrawerId] = useState(null);
   const [journalInitialDateKey, setJournalInitialDateKey] = useState(() => keyFor(new Date()));
+  const [wallMoment, setWallMoment] = useState(null);
   const journalRequestCloseRef = useRef(() => setJournalDrawerOpen(false));
   const bindJournalClose = useCallback((handler) => {
     journalRequestCloseRef.current = typeof handler === "function" ? handler : () => setJournalDrawerOpen(false);
@@ -606,6 +608,7 @@ export default function App() {
         if (showEdit) setShowEdit(false);
         if (showNotes) setShowNotes(false);
         if (journalDrawerOpen) setJournalDrawerOpen(false);
+        if (wallMoment) setWallMoment(null);
         if (showMissed) setShowMissed(false);
         if (showHelp) setShowHelp(false);
         if (showSearch) setShowSearch(false);
@@ -715,7 +718,7 @@ export default function App() {
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlurWindow);
     };
-  }, [selectedDate, showAdd, showEdit, showNotes, showMissed, showHelp, showSearch, currentView, activeTab, snippetsDrawerOpen, journalDrawerOpen, isPhone]);
+  }, [selectedDate, showAdd, showEdit, showNotes, showMissed, showHelp, showSearch, currentView, activeTab, snippetsDrawerOpen, journalDrawerOpen, wallMoment, isPhone]);
 
   useEffect(() => {
     saveStreak(streak);
@@ -2958,6 +2961,7 @@ export default function App() {
 
   // Close drawers when switching tabs to prevent conflicts
   useEffect(() => {
+    setWallMoment(null);
     if (activeTab === 'home' || activeTab === 'overview') {
       setShowAdd(false);
       setShowEdit(false);
@@ -3062,7 +3066,7 @@ export default function App() {
     <div className="relative h-dvh overflow-hidden flex flex-row bg-transparent dark:bg-transparent font-sans text-slate-800 dark:text-slate-200">
       <HomeMeshBackground />
       <Sidebar activeTab={activeTab} onChangeTab={setActiveTab} collapsed={sidebarCollapsed} onToggleCollapse={() => setSidebarCollapsed((v) => !v)} />
-      <div className={`relative ${(snippetsDrawerOpen || showNotes || journalDrawerOpen || showAdd || showEdit || showMissed) ? 'z-[60]' : 'z-10'} flex-1 min-w-0 min-h-0 flex flex-col safe-pt ${activeTab === 'home' || activeTab === 'overview' || activeTab === 'wall' ? 'px-0' : 'px-4 sm:px-6 md:px-10'} ${needsIslandPad ? 'sm:pb-[var(--island-pb)]' : ''}`}>
+      <div className={`relative ${(snippetsDrawerOpen || showNotes || journalDrawerOpen || showAdd || showEdit || showMissed || wallMoment) ? 'z-[60]' : 'z-10'} flex-1 min-w-0 min-h-0 flex flex-col safe-pt ${activeTab === 'home' || activeTab === 'overview' || activeTab === 'wall' ? 'px-0' : 'px-4 sm:px-6 md:px-10'} ${needsIslandPad ? 'sm:pb-[var(--island-pb)]' : ''}`}>
       <div className={`${activeTab === 'home' || activeTab === 'overview' || activeTab === 'wall' ? 'max-w-none' : 'max-w-7xl'} mx-auto w-full flex-1 flex flex-col min-h-0 ${activeTab === 'home' || activeTab === 'overview' || activeTab === 'wall' ? 'gap-0' : 'gap-4 sm:gap-6'}`}>
         <div className={`flex-shrink-0 w-full sticky top-0 z-40 bg-transparent ${activeTab === 'home' || activeTab === 'overview' || activeTab === 'wall' ? 'px-3 sm:px-5 md:px-8' : ''}`}>
           <Header
@@ -3493,33 +3497,27 @@ export default function App() {
             onToggleTask={toggleDone}
             onOpenPin={(card) => {
               if (!card?.pin) return;
+              setWallMoment(null);
+              setSnippetsDrawerOpen(false);
+              setJournalDrawerOpen(false);
+              setShowEdit(false);
               if (card.pin.itemType === 'note') {
-                setActiveTab('notes');
                 setSnippetsDrawerId(card.pin.itemId);
                 setSnippetsDrawerOpen(true);
                 return;
               }
               if (card.pin.itemType === 'journal') {
-                setActiveTab('journal');
                 setJournalInitialDateKey(card.dateKey || card.pin.dateKey || keyFor(new Date()));
                 setJournalDrawerId(card.pin.itemId);
                 setJournalDrawerOpen(true);
                 return;
               }
               if (card.pin.itemType === 'moment') {
-                setActiveTab('moments');
-                setTimeout(() => {
-                  const momentElement = document.getElementById(`moment-${card.pin.itemId}`);
-                  if (momentElement) momentElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                }, 100);
+                if (card.item) setWallMoment(card.item);
                 return;
               }
-              if (card.pin.itemType === 'task' && card.dateKey) {
-                const date = parseISO(card.dateKey);
-                setSelectedDate(date);
-                setCursor(date);
-                setActiveTab('tasks');
-                if (card.item) openEditModal(card.item);
+              if (card.pin.itemType === 'task' && card.item) {
+                openEditModal(card.item);
               }
             }}
           />
@@ -3539,7 +3537,7 @@ export default function App() {
         </LazyTab>
         </div>
 
-        {(snippetsDrawerOpen || showNotes || journalDrawerOpen || showAdd || showEdit || showMissed) && (
+        {(snippetsDrawerOpen || showNotes || journalDrawerOpen || showAdd || showEdit || showMissed || wallMoment) && (
           <div
             className="fixed inset-0 z-[65] bg-slate-900/20 backdrop-blur-sm"
             onClick={() => {
@@ -3550,6 +3548,7 @@ export default function App() {
               if (showAdd) { setShowAdd(false); return; }
               if (showEdit) { setShowEdit(false); return; }
               if (showMissed) { setShowMissed(false); return; }
+              if (wallMoment) { setWallMoment(null); return; }
               setSnippetsDrawerOpen(false);
               setShowNotes(false);
             }}
@@ -3657,6 +3656,12 @@ export default function App() {
           onToggleWallPin={(note) => toggleWallPin('note', note)}
         />
 
+        <WallMomentDrawer
+          open={!!wallMoment}
+          moment={wallMoment}
+          onClose={() => setWallMoment(null)}
+        />
+
         <JournalDrawer
           open={journalDrawerOpen}
           onClose={() => setJournalDrawerOpen(false)}
@@ -3754,7 +3759,7 @@ export default function App() {
       
       {/* Mobile Bottom Navigation — floating island; hide while full-screen drawers are open so save footers stay reachable.
           Drawers live inside a z-10 stacking context, so the z-50 nav would otherwise cover them. */}
-      {(snippetsDrawerOpen || showNotes || journalDrawerOpen || showAdd || showEdit || showMissed) ? null : (
+      {(snippetsDrawerOpen || showNotes || journalDrawerOpen || showAdd || showEdit || showMissed || wallMoment) ? null : (
       <nav
         className="fixed bottom-0 left-0 right-0 z-50 sm:hidden pointer-events-none safe-pb"
         aria-label="Primary"

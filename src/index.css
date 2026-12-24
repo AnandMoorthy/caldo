@@ -256,35 +256,73 @@ button, a, [role="button"], input, select, textarea { touch-action: manipulation
     0 4px 8px rgba(48, 28, 10, 0.16);
 }
 
+.wall-unpin {
+  opacity: 0.85;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wall-unpin {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .wall-pin-card:hover .wall-unpin,
+  .wall-pin-card:focus-within .wall-unpin {
+    opacity: 0.85;
+    pointer-events: auto;
+  }
+}
+
 .wall-pushpin {
   position: absolute;
   left: 50%;
-  top: 0;
+  top: -8px;
   z-index: 12;
-  width: 18px;
-  height: 22px;
-  transform: translate(-50%, -46%);
+  width: 26px;
+  height: 36px;
+  transform: translateX(-50%);
   pointer-events: none;
 }
 
-.wall-pushpin-head {
-  display: block;
-  width: 16px;
+.wall-pushpin-needle {
+  position: absolute;
+  left: 50%;
+  top: 18px;
+  width: 3px;
   height: 16px;
-  margin: 0 auto;
-  border-radius: 999px;
-  box-shadow:
-    inset -2px -2px 3px rgba(0, 0, 0, 0.22),
-    inset 2px 2px 3px rgba(255, 255, 255, 0.45),
-    0 2px 3px rgba(40, 24, 8, 0.35);
+  transform: translateX(-50%);
+  border-radius: 0 0 3px 3px;
+  background: linear-gradient(90deg, #ffffff 0%, #e7e5e4 32%, #a8a29e 68%, #57534e 100%);
+  box-shadow: 1px 1px 1px rgba(48, 28, 10, 0.28);
 }
 
-.wall-pushpin-needle {
-  display: block;
-  width: 2px;
-  height: 8px;
-  margin: -1px auto 0;
-  background: linear-gradient(#d6d3d1, #78716c);
+.wall-pushpin-head {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 22px;
+  height: 22px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background:
+    radial-gradient(circle at 30% 26%, rgba(255, 255, 255, 0.95), transparent 28%),
+    radial-gradient(circle at 68% 74%, rgba(0, 0, 0, 0.32), transparent 48%),
+    var(--wall-pin-color, #e11d48);
+  box-shadow:
+    inset 0 -3px 4px rgba(0, 0, 0, 0.24),
+    inset 0 1px 1px rgba(255, 255, 255, 0.5),
+    0 3px 4px rgba(48, 28, 10, 0.32);
+}
+
+.wall-pushpin-shine {
+  position: absolute;
+  left: 50%;
+  top: 4px;
+  width: 7px;
+  height: 5px;
+  transform: translateX(-78%) rotate(-28deg);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.78);
 }
 
 @media (prefers-reduced-motion: reduce) {

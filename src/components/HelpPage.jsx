@@ -64,12 +64,12 @@ export default function HelpPage({ open, onClose, pomodoroEnabled = true }) {
   const tabs = [
     { id: "overview", label: "Overview", icon: HelpCircle },
     { id: "calendar", label: "Calendar", icon: Calendar },
+    { id: "wall", label: "Wall", icon: LayoutGrid },
     { id: "tasks", label: "Tasks", icon: List },
     ...(pomodoroEnabled ? [{ id: "pomodoro", label: "Pomodoro", icon: Clock }] : []),
     { id: "notes", label: "Notes", icon: FileText },
     { id: "journal", label: "Journal", icon: BookOpenText },
     { id: "moments", label: "Moments", icon: Sparkles },
-    { id: "wall", label: "Wall", icon: LayoutGrid },
     { id: "habits", label: "Habits", icon: Target },
     { id: "shortcuts", label: "Shortcuts", icon: Keyboard },
     { id: "features", label: "Features", icon: Info },
@@ -617,7 +617,7 @@ export default function HelpPage({ open, onClose, pomodoroEnabled = true }) {
         <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
           <div className="font-medium text-slate-900 dark:text-slate-100 mb-2">Open and unpin</div>
           <div className="text-sm text-slate-600 dark:text-slate-300">
-            Open a card to go back to the original item. Unpin removes it from the Wall and leaves the original in place. Drag a card to rearrange the wall, and use the palette icon to pick a paper color, including a custom color.
+            Open a card to read that item in a side panel. Close the panel to stay on the Wall. The unpin icon removes the card and leaves the original in place. Drag a card to rearrange the wall, and use the palette icon to pick a paper color, including a custom color.
           </div>
         </div>
         <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
