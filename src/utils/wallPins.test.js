@@ -13,6 +13,8 @@ import {
   resolveWallPin,
   wallPinId,
   wallPinsNeedingUpload,
+  setWallPinColor,
+  wallNoteColor,
 } from "./wallPins.js";
 
 let passed = 0;
@@ -37,6 +39,8 @@ const task = { id: "t1", title: "Call mom", notes: "After lunch", dateKey: "2026
   assert(pin.id === "note:n1", "note pin id is stable");
   assert(pin.previewTitle === "Packing", "note pin stores the title");
   assert(pin.previewText === "Bring the charger", "note pin strips markup from the preview");
+  assert(pin.color === "", "a new pin starts with the type color");
+  assert(wallNoteColor(pin).id === "lemon", "a note uses lemon paper until a color is chosen");
   assert(wallPinId("task", "t1") === "task:t1", "task pin id includes the type");
 }
 
@@ -113,6 +117,15 @@ const task = { id: "t1", title: "Call mom", notes: "After lunch", dateKey: "2026
   assert(unchanged[0].id === "note:n1", "dropping a pin on itself leaves the order alone");
   const adjacent = reorderWallPin(pins, "note:n1", "moment:m1");
   assert(adjacent[0].id === "moment:m1" && adjacent[1].id === "note:n1", "dragging onto the next pin swaps those two pins");
+}
+
+{
+  const pins = [buildWallPin("note", note, { order: 1 })];
+  const colored = setWallPinColor(pins, "note:n1", "sky");
+  assert(colored[0].color === "sky", "choosing a paper color stores it on the pin");
+  assert(wallNoteColor(colored[0]).paper === "#d4ebfb", "a chosen color replaces the type paper");
+  const rejected = normalizeWallPins([{ ...colored[0], color: "neon" }]);
+  assert(rejected[0].color === "", "an unknown paper color is dropped");
 }
 
 {

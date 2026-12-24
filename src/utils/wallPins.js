@@ -3,6 +3,30 @@ import { mergeItemsById, itemUpdatedAtMs } from "./syncMerge.js";
 export const WALL_ITEM_TYPES = ["note", "moment", "task", "journal"];
 export const WALL_SYNC_KEY = "caldo_v2_wall_pins_synced";
 
+export const WALL_NOTE_COLORS = [
+  { id: "lemon", label: "Lemon", paper: "#fff3b0", text: "#3f3420", tape: "rgba(243, 222, 138, 0.9)", pin: "#e11d48" },
+  { id: "peach", label: "Peach", paper: "#ffd8b5", text: "#4a2c1a", tape: "rgba(244, 190, 150, 0.9)", pin: "#ea580c" },
+  { id: "pink", label: "Pink", paper: "#ffd0e0", text: "#4a2433", tape: "rgba(244, 183, 204, 0.9)", pin: "#db2777" },
+  { id: "mint", label: "Mint", paper: "#d7f0dc", text: "#1d3b28", tape: "rgba(191, 228, 200, 0.9)", pin: "#059669" },
+  { id: "sky", label: "Sky", paper: "#d4ebfb", text: "#1c3d52", tape: "rgba(176, 214, 236, 0.9)", pin: "#0284c7" },
+  { id: "lilac", label: "Lilac", paper: "#e6dcfa", text: "#3b2d55", tape: "rgba(206, 190, 236, 0.9)", pin: "#7c3aed" },
+  { id: "cream", label: "Cream", paper: "#fff6e4", text: "#3d3428", tape: "rgba(234, 217, 184, 0.95)", pin: "#a16207" },
+];
+
+const WALL_NOTE_COLOR_IDS = new Set(WALL_NOTE_COLORS.map((color) => color.id));
+
+export const WALL_TYPE_COLOR = {
+  note: "lemon",
+  moment: "pink",
+  task: "mint",
+  journal: "cream",
+};
+
+export function wallNoteColor(pin) {
+  const chosen = WALL_NOTE_COLOR_IDS.has(pin?.color) ? pin.color : WALL_TYPE_COLOR[pin?.itemType] || "lemon";
+  return WALL_NOTE_COLORS.find((color) => color.id === chosen) || WALL_NOTE_COLORS[0];
+}
+
 const DAY_NOTE_ID = "day_note";
 
 export function wallPinId(itemType, itemId) {
@@ -34,6 +58,7 @@ export function normalizeWallPin(pin) {
     order: Number.isFinite(order) ? order : 0,
     previewTitle: String(pin.previewTitle || ""),
     previewText: String(pin.previewText || ""),
+    color: WALL_NOTE_COLOR_IDS.has(pin.color) ? pin.color : "",
     createdAt: pin.createdAt || null,
     updatedAt: pin.updatedAt || pin.createdAt || null,
   };
@@ -236,6 +261,15 @@ export function pruneWallPins(pins, sources = {}) {
     else kept.push(pin);
   }
   return { kept: sortWallPins(kept), removed };
+}
+
+export function setWallPinColor(pins, pinId, color) {
+  const nextColor = WALL_NOTE_COLOR_IDS.has(color) ? color : "";
+  const now = new Date().toISOString();
+  return normalizeWallPins(pins).map((pin) => {
+    if (pin.id !== pinId || pin.color === nextColor) return pin;
+    return { ...pin, color: nextColor, updatedAt: now };
+  });
 }
 
 export function reorderWallPin(pins, pinId, targetId) {

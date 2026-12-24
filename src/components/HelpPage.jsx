@@ -617,7 +617,7 @@ export default function HelpPage({ open, onClose, pomodoroEnabled = true }) {
         <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
           <div className="font-medium text-slate-900 dark:text-slate-100 mb-2">Open and unpin</div>
           <div className="text-sm text-slate-600 dark:text-slate-300">
-            Open a card to go back to the original item. Unpin removes it from the Wall and leaves the original in place.
+            Open a card to go back to the original item. Unpin removes it from the Wall and leaves the original in place. Drag a card to rearrange the wall, and use Color to change the paper.
           </div>
         </div>
         <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">

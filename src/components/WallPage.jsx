@@ -11,43 +11,20 @@ import {
   StickyNote,
 } from "lucide-react";
 import WallPinPicker from "./WallPinPicker.jsx";
-import { resolveWallPin, sortWallPins } from "../utils/wallPins";
+import { resolveWallPin, sortWallPins, WALL_NOTE_COLORS, wallNoteColor } from "../utils/wallPins";
 
 const MASONRY_BREAKPOINTS = {
-  default: 3,
-  1100: 2,
-  700: 1,
+  default: 4,
+  1280: 3,
+  900: 2,
+  640: 1,
 };
 
 const TYPE_META = {
-  note: {
-    label: "Note",
-    icon: StickyNote,
-    paper: "wall-paper-note bg-[#fff3b0] text-[#3f3420]",
-    pin: "#e11d48",
-    tape: "bg-[#f3de8a]/85",
-  },
-  moment: {
-    label: "Moment",
-    icon: Sparkles,
-    paper: "wall-paper-moment bg-[#ffd0e0] text-[#4a2433]",
-    pin: "#db2777",
-    tape: "bg-[#f4b7cc]/85",
-  },
-  task: {
-    label: "Task",
-    icon: CheckSquare,
-    paper: "wall-paper-task bg-[#d7f0dc] text-[#1d3b28]",
-    pin: "#059669",
-    tape: "bg-[#bfe4c8]/85",
-  },
-  journal: {
-    label: "Journal",
-    icon: BookOpenText,
-    paper: "wall-paper-journal bg-[#fff6e4] text-[#3d3428]",
-    pin: "#0284c7",
-    tape: "bg-[#ead9b8]/90",
-  },
+  note: { label: "Note", icon: StickyNote, paper: "wall-paper-note" },
+  moment: { label: "Moment", icon: Sparkles, paper: "wall-paper-moment" },
+  task: { label: "Task", icon: CheckSquare, paper: "wall-paper-task" },
+  journal: { label: "Journal", icon: BookOpenText, paper: "wall-paper-journal" },
 };
 
 function formatDay(dateKey) {
@@ -95,10 +72,12 @@ export default function WallPage({
   onTogglePin,
   onMovePin,
   onReorderPin,
+  onChangeColor,
   onOpenPin,
   onToggleTask,
 }) {
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [colorPinId, setColorPinId] = useState(null);
   const [draggingId, setDraggingId] = useState(null);
   const [dropId, setDropId] = useState(null);
   const dragRef = useRef(null);
@@ -224,8 +203,11 @@ export default function WallPage({
           <p className="mt-1 max-w-sm text-sm text-slate-600 dark:text-slate-300">
             Notes, moments, tasks, and journal pages stay pinned here. The originals stay where they are.
           </p>
-          {cards.length > 1 ? (
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Drag a card to rearrange the wall.</p>
+          {cards.length > 0 ? (
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              {cards.length > 1 ? "Drag a card to rearrange the wall. " : ""}
+              Use the color dot to change a note.
+            </p>
           ) : null}
         </div>
         <button
@@ -240,7 +222,7 @@ export default function WallPage({
 
       {cards.length === 0 ? (
         <div className="relative z-10 mx-auto mt-6 w-full max-w-md">
-          <div className="wall-pin-card wall-paper-note relative rotate-[-1.6deg] bg-[#fff3b0] px-6 pb-6 pt-8 text-center text-[#3f3420]">
+          <div className="wall-pin-card wall-paper-note relative mx-auto rotate-[-1.6deg] bg-[#fff3b0] px-5 pb-5 pt-7 text-center text-[#3f3420]">
             <PushPin color="#e11d48" />
             <span className="pointer-events-none absolute left-5 top-4 h-3 w-12 -rotate-6 bg-[#f3de8a]/85" aria-hidden />
             <p className="font-serif text-2xl font-semibold">Nothing pinned yet</p>
@@ -266,36 +248,40 @@ export default function WallPage({
           {cards.map((card, index) => {
             const meta = TYPE_META[card.pin.itemType] || TYPE_META.note;
             const Icon = meta.icon;
+            const paper = wallNoteColor(card.pin);
             const isMoment = card.pin.itemType === "moment";
             const body = isMoment ? card.preview || card.title : card.title;
+            const colorOpen = colorPinId === card.pin.id;
             return (
               <article
                 key={card.pin.id}
                 id={`wall-pin-${card.pin.id}`}
                 data-wall-pin={card.pin.id}
-                className={`wall-pin-card relative mb-8 px-4 pb-4 pt-7 sm:mb-10 ${meta.paper} ${draggingId === card.pin.id ? "wall-pin-dragging" : ""} ${dropId === card.pin.id ? "wall-pin-drop" : ""}`}
+                className={`wall-pin-card relative mx-auto mb-6 px-3 pb-3 pt-6 sm:mb-8 ${meta.paper} ${draggingId === card.pin.id ? "wall-pin-dragging" : ""} ${dropId === card.pin.id ? "wall-pin-drop" : ""}`}
                 style={{
                   "--wall-tilt": `${tiltFor(card.pin.id)}deg`,
                   marginTop: dropFor(card.pin.id),
                   touchAction: draggingId ? "none" : "pan-y",
+                  backgroundColor: paper.paper,
+                  color: paper.text,
                 }}
                 onPointerDown={(event) => onCardPointerDown(event, card.pin.id)}
               >
-                <PushPin color={meta.pin} />
-                <span className={`pointer-events-none absolute left-3 top-3 h-3 w-10 -rotate-6 ${meta.tape}`} aria-hidden />
+                <PushPin color={paper.pin} />
+                <span className="pointer-events-none absolute left-3 top-2.5 h-2.5 w-8 -rotate-6" style={{ background: paper.tape }} aria-hidden />
 
                 <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.14em] opacity-70">
-                    <Icon size={12} />
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.14em] opacity-70">
+                    <Icon size={11} />
                     {meta.label}
                   </span>
-                  {card.dateKey ? <span className="truncate text-[11px] opacity-60">{formatDay(card.dateKey)}</span> : null}
+                  {card.dateKey ? <span className="truncate text-[10px] opacity-60">{formatDay(card.dateKey)}</span> : null}
                   <div className="wall-pin-tools ml-auto flex items-center">
                     <button
                       type="button"
                       onClick={() => onMovePin && onMovePin(card.pin.id, -1)}
                       disabled={index === 0}
-                      className="inline-flex h-10 w-10 items-center justify-center rounded-full text-[#3b2918] opacity-80 hover:bg-black/5 hover:opacity-100 disabled:opacity-30 sm:h-8 sm:w-8"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-full opacity-80 hover:bg-black/5 hover:opacity-100 disabled:opacity-30 sm:h-7 sm:w-7"
                       data-wall-action="move"
                       aria-label="Move earlier"
                     >
@@ -305,7 +291,7 @@ export default function WallPage({
                       type="button"
                       onClick={() => onMovePin && onMovePin(card.pin.id, 1)}
                       disabled={index === cards.length - 1}
-                      className="inline-flex h-10 w-10 items-center justify-center rounded-full text-[#3b2918] opacity-80 hover:bg-black/5 hover:opacity-100 disabled:opacity-30 sm:h-8 sm:w-8"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-full opacity-80 hover:bg-black/5 hover:opacity-100 disabled:opacity-30 sm:h-7 sm:w-7"
                       data-wall-action="move"
                       aria-label="Move later"
                     >
@@ -323,23 +309,57 @@ export default function WallPage({
                     }
                     onOpenPin && onOpenPin(card);
                   }}
-                  className="mt-3 block w-full text-left"
+                  className="mt-2 block w-full text-left"
                 >
                   {isMoment ? (
-                    <p className={`font-serif text-[1.15rem] leading-relaxed ${card.done ? "opacity-55" : ""}`}>{body}</p>
+                    <p className={`font-serif text-[0.98rem] leading-snug ${card.done ? "opacity-55" : ""}`}>{body}</p>
                   ) : (
                     <>
-                      <div className={`font-serif text-xl font-semibold leading-snug ${card.done ? "line-through opacity-55" : ""}`}>
+                      <div className={`font-serif text-base font-semibold leading-snug ${card.done ? "line-through opacity-55" : ""}`}>
                         {card.title}
                       </div>
                       {card.preview && card.preview !== card.title ? (
-                        <p className="mt-2 line-clamp-5 text-sm leading-relaxed opacity-80">{card.preview}</p>
+                        <p className="mt-1.5 line-clamp-3 text-xs leading-relaxed opacity-80">{card.preview}</p>
                       ) : null}
                     </>
                   )}
                 </button>
 
-                <div className="mt-4 flex items-center gap-2">
+                {colorOpen ? (
+                  <div className="mt-2 flex flex-wrap gap-1.5" data-wall-action="color">
+                    {WALL_NOTE_COLORS.map((color) => {
+                      const selected = paper.id === color.id;
+                      return (
+                        <button
+                          key={color.id}
+                          type="button"
+                          data-wall-action="color"
+                          aria-label={`${color.label} paper`}
+                          aria-pressed={selected}
+                          onClick={() => {
+                            onChangeColor && onChangeColor(card.pin.id, color.id);
+                            setColorPinId(null);
+                          }}
+                          className={`h-6 w-6 rounded-full border ${selected ? "border-slate-800 ring-2 ring-slate-800/30" : "border-black/10"}`}
+                          style={{ background: color.paper }}
+                        />
+                      );
+                    })}
+                  </div>
+                ) : null}
+
+                <div className="mt-3 flex items-center gap-2">
+                  <button
+                    type="button"
+                    data-wall-action="color"
+                    aria-label={`Change color of ${card.title || meta.label}`}
+                    aria-expanded={colorOpen}
+                    onClick={() => setColorPinId(colorOpen ? null : card.pin.id)}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-full px-1.5 text-xs font-semibold hover:bg-black/5"
+                  >
+                    <span className="h-4 w-4 rounded-full border-2 border-black/35 shadow-sm" style={{ background: paper.paper }} />
+                    Color
+                  </button>
                   {card.pin.itemType === "task" && card.item ? (
                     <button
                       type="button"
@@ -357,7 +377,7 @@ export default function WallPage({
                     type="button"
                     onClick={() => onTogglePin && onTogglePin(card.pin.itemType, card.item || { id: card.pin.itemId, dateKey: card.pin.dateKey })}
                     data-wall-action="unpin"
-                    className="ml-auto inline-flex h-10 items-center rounded-full px-3 text-xs font-semibold text-[#3b2918] opacity-90 hover:bg-black/5 hover:opacity-100 sm:h-8"
+                    className="ml-auto inline-flex h-8 items-center rounded-full px-2 text-xs font-semibold opacity-90 hover:bg-black/5 hover:opacity-100"
                   >
                     Unpin
                   </button>

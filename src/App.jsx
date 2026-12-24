@@ -50,7 +50,7 @@ import { createMomentRepository } from "./services/repositories/momentRepository
 import { createJournalRepository } from "./services/repositories/journalRepository";
 import { createHabitRepository } from "./services/repositories/habitRepository";
 import { createWallPinRepository } from "./services/repositories/wallPinRepository";
-import { buildWallPin, findWallPin, moveWallPin, nextWallOrder, normalizeWallPins, pruneWallPins, reconcileWallPins, reorderWallPin, resolveWallPin, wallPinsNeedingUpload } from "./utils/wallPins";
+import { buildWallPin, findWallPin, moveWallPin, nextWallOrder, normalizeWallPins, pruneWallPins, reconcileWallPins, reorderWallPin, resolveWallPin, setWallPinColor, wallPinsNeedingUpload } from "./utils/wallPins";
 import { materializeSeries, mergeDayWithRecurring, occurrenceDateKeyForTask, omitExcludedRecurringTasks, unionSeriesExceptions, withOccurrenceException } from "./utils/recurrence";
 import { exportAllCaldoData } from "./utils/exportData";
 import { sortTasksForDay, withCompletionStamp } from "./utils/taskSort";
@@ -237,6 +237,13 @@ export default function App() {
     const next = reorderWallPin(wallPinsRef.current, pinId, targetId);
     persistWallPins(next);
     next.forEach((pin) => syncWallPinToCloud(pin));
+  }, [persistWallPins, syncWallPinToCloud]);
+
+  const changeWallPinColor = useCallback((pinId, color) => {
+    const next = setWallPinColor(wallPinsRef.current, pinId, color);
+    persistWallPins(next);
+    const changed = next.find((pin) => pin.id === pinId);
+    if (changed) syncWallPinToCloud(changed);
   }, [persistWallPins, syncWallPinToCloud]);
 
   const handleJournalsChanged = useCallback((items) => {
@@ -3489,6 +3496,7 @@ export default function App() {
             onTogglePin={toggleWallPin}
             onMovePin={moveWallPinBy}
             onReorderPin={reorderWallPinTo}
+            onChangeColor={changeWallPinColor}
             onToggleTask={toggleDone}
             onOpenPin={(card) => {
               if (!card?.pin) return;
