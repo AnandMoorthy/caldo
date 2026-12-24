@@ -1,13 +1,14 @@
 import React, { useEffect, useLayoutEffect, useMemo, useState, useRef, useCallback } from "react";
 import { format, addMonths, subMonths, startOfMonth, endOfMonth, startOfWeek, endOfWeek, addDays, parseISO, isAfter, startOfDay, isToday } from "date-fns";
-import { motion, useReducedMotion } from "framer-motion";
-import { Plus, Check, StickyNote, List, Grip, Minimize2, CheckSquare, Sparkles, Target, BookOpenText, Loader2, Home, LayoutGrid } from "lucide-react";
+import { motion } from "framer-motion";
+import { Plus, Check, StickyNote, List, Grip, Minimize2, Loader2 } from "lucide-react";
 import usePullToRefresh from "./hooks/usePullToRefresh";
 import { useJournalReminder } from "./hooks/useJournalReminder";
 import { auth, db, googleProvider, firebase } from "./firebase";
 import { clearExtensionGoogleToken, isChromeExtensionPage, signInWithGoogleInExtension } from "./utils/extensionAuth";
 import Header from "./components/Header.jsx";
 import Sidebar from "./components/Sidebar.jsx";
+import MobileBottomNav from "./components/MobileBottomNav.jsx";
 import Calendar from "./components/Calendar.jsx";
 import WeekView from "./components/WeekView.jsx";
 import YearView from "./components/YearView.jsx";
@@ -55,16 +56,6 @@ import { materializeSeries, mergeDayWithRecurring, occurrenceDateKeyForTask, omi
 import { exportAllCaldoData } from "./utils/exportData";
 import { sortTasksForDay, withCompletionStamp } from "./utils/taskSort";
 import { mergeTasksMaps, mergeHabbits, mergeItemsById, localItemsNeedingUpload, itemUpdatedAtMs } from "./utils/syncMerge";
-
-const MOBILE_TABS = [
-  { id: 'home', label: 'Home', Icon: Home },
-  { id: 'tasks', label: 'Tasks', Icon: CheckSquare },
-  { id: 'notes', label: 'Notes', Icon: StickyNote },
-  { id: 'journal', label: 'Journal', Icon: BookOpenText },
-  { id: 'moments', label: 'Moments', Icon: Sparkles },
-  { id: 'wall', label: 'Wall', Icon: LayoutGrid },
-  { id: 'habits', label: 'Habits', Icon: Target },
-];
 
 // Keep a page mounted after its first visit so switching sidebar tabs
 // does not remount it, replay entrance motion, or flash a loading state.
@@ -169,9 +160,6 @@ export default function App() {
     journalRequestCloseRef.current = typeof handler === "function" ? handler : () => setJournalDrawerOpen(false);
   }, []);
   const [scopeDialogOpen, setScopeDialogOpen] = useState(false);
-  const [iconAnimation, setIconAnimation] = useState({ tab: null, key: 0 });
-  const reduceMotion = useReducedMotion();
-
   const sortJournals = useCallback((items) => {
     return [...(Array.isArray(items) ? items : [])].sort(
       (a, b) => itemUpdatedAtMs(b) - itemUpdatedAtMs(a)
@@ -3021,16 +3009,6 @@ export default function App() {
     if (el) el.scrollTop = 0;
   }, [activeTab]);
 
-  // Reset icon animation after it completes
-  useEffect(() => {
-    if (iconAnimation.tab) {
-      const timer = setTimeout(() => {
-        setIconAnimation({ tab: null, key: 0 });
-      }, 300); // Match animation duration
-      return () => clearTimeout(timer);
-    }
-  }, [iconAnimation]);
-
   const needsIslandPad = !isPhone && activeTab === 'tasks';
   const pinAboveIsland = needsIslandPad && (effectiveView === 'month' || effectiveView === 'week');
   const contentScrollClass = pinAboveIsland
@@ -3762,83 +3740,7 @@ export default function App() {
       {/* Mobile Bottom Navigation — floating island; hide while full-screen drawers are open so save footers stay reachable.
           Drawers live inside a z-10 stacking context, so the z-50 nav would otherwise cover them. */}
       {(snippetsDrawerOpen || showNotes || journalDrawerOpen || showAdd || showEdit || showMissed) ? null : (
-      <nav
-        className="fixed bottom-0 left-0 right-0 z-50 sm:hidden pointer-events-none safe-pb"
-        aria-label="Primary"
-      >
-        <div className="px-3 pb-2 pt-1">
-          <div className="pointer-events-auto mx-auto max-w-lg rounded-[1.35rem] border border-slate-200/80 dark:border-slate-700/80 bg-white/85 dark:bg-slate-900/85 backdrop-blur-xl shadow-[0_10px_40px_rgba(15,23,42,0.14)] dark:shadow-[0_10px_40px_rgba(0,0,0,0.45)] px-1.5 py-1.5">
-            {(() => {
-              const tabCount = MOBILE_TABS.length;
-              const activeIndex = MOBILE_TABS.findIndex((tab) => tab.id === activeTab);
-              const clipLeft = activeIndex < 0 ? 0 : (activeIndex / tabCount) * 100;
-              const clipRight = activeIndex < 0 ? 100 : ((tabCount - activeIndex - 1) / tabCount) * 100;
-              const islandEase = [0.4, 0, 0.2, 1];
-              return (
-                <div
-                  className="relative grid"
-                  style={{ gridTemplateColumns: `repeat(${tabCount}, minmax(0, 1fr))` }}
-                >
-                  {MOBILE_TABS.map(({ id, label, Icon }) => {
-                    const pulsing = iconAnimation.tab === id;
-                    return (
-                      <button
-                        key={id}
-                        type="button"
-                        aria-current={activeTab === id ? "page" : undefined}
-                        onClick={() => {
-                          setIconAnimation({ tab: id, key: Date.now() });
-                          setActiveTab(id);
-                        }}
-                        className="relative z-10 flex flex-col items-center justify-center gap-0.5 min-w-0 h-12 rounded-2xl touch-manipulation text-slate-500 dark:text-slate-400"
-                      >
-                        <Icon
-                          size={18}
-                          strokeWidth={2}
-                          className={pulsing ? "animate-[iconPulse_0.3s_ease-out]" : ""}
-                        />
-                        <span className="text-[9px] font-semibold leading-none max-w-full px-0.5">{label}</span>
-                      </button>
-                    );
-                  })}
-                  {activeIndex >= 0 && (
-                    <motion.div
-                      aria-hidden
-                      className="pointer-events-none absolute inset-0 z-20 bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
-                      initial={false}
-                      animate={{ clipPath: `inset(0 ${clipRight}% 0 ${clipLeft}% round 1rem)` }}
-                      transition={
-                        reduceMotion
-                          ? { duration: 0 }
-                          : { duration: 0.55, ease: islandEase }
-                      }
-                    >
-                      <div
-                        className="grid h-full"
-                        style={{ gridTemplateColumns: `repeat(${tabCount}, minmax(0, 1fr))` }}
-                      >
-                        {MOBILE_TABS.map(({ id, label, Icon }) => (
-                          <div
-                            key={id}
-                            className="flex flex-col items-center justify-center gap-0.5 min-w-0 h-12"
-                          >
-                            <Icon
-                              size={18}
-                              strokeWidth={2}
-                              className={iconAnimation.tab === id ? "animate-[iconPulse_0.3s_ease-out]" : ""}
-                            />
-                            <span className="text-[9px] font-semibold leading-none max-w-full px-0.5">{label}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </motion.div>
-                  )}
-                </div>
-              );
-            })()}
-          </div>
-        </div>
-      </nav>
+        <MobileBottomNav activeTab={activeTab} onChangeTab={setActiveTab} />
       )}
     </div>
     )
