@@ -6,6 +6,7 @@ import {
   StickyNote,
   BookOpenText,
   Sparkles,
+  LayoutGrid,
   Target,
   Flame,
   Plus,
@@ -51,6 +52,14 @@ const PILLARS = [
     icon: Sparkles,
     tint: "bg-pink-500",
     soft: "bg-pink-50 dark:bg-pink-950/40",
+  },
+  {
+    key: "wall",
+    label: "Wall",
+    blurb: "Pin notes, moments, tasks, and journal entries you want to keep in view.",
+    icon: LayoutGrid,
+    tint: "bg-violet-500",
+    soft: "bg-violet-50 dark:bg-violet-950/40",
   },
   {
     key: "habits",

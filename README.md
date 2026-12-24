@@ -51,6 +51,11 @@ The website keeps using the normal Google popup. Journal reminders and the Pomod
 
 ## Features
 
+### Wall
+- **Pin existing items**: Pin a note, moment, task, or journal entry to the Wall
+- **Open the original**: A wall card opens the item it points at
+- **Unpin**: Removing a pin leaves the original item in place
+
 ### Search
 - **Global Search**: Press `⌘K` (Mac) or `Ctrl+K` (Windows/Linux) to open search
 - **Search Everything**: Find tasks and day notes by title, content, or subtasks

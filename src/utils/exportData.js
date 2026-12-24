@@ -50,6 +50,7 @@ export function buildCaldoExport(payload) {
     momentCategories: payload.momentCategories || [],
     habits: payload.habits || [],
     recurringSeries: payload.recurringSeries || [],
+    wallPins: payload.wallPins || [],
   });
 }
 
@@ -103,6 +104,7 @@ async function gatherFromCloud(repos) {
     journalRepo,
     momentRepo,
     habitRepo,
+    wallPinRepo,
   } = repos || {};
 
   const [
@@ -114,6 +116,7 @@ async function gatherFromCloud(repos) {
     momentCategories,
     habits,
     recurringSeries,
+    wallPins,
   ] = await Promise.all([
     taskRepo?.listAllTasks?.({ pageSize: PAGE_SIZE }) ?? Promise.resolve([]),
     noteRepo?.listAllDayNotes?.({ pageSize: PAGE_SIZE }) ?? Promise.resolve([]),
@@ -123,6 +126,7 @@ async function gatherFromCloud(repos) {
     momentRepo?.getCategories?.() ?? Promise.resolve([]),
     habitRepo?.loadHabbits?.() ?? Promise.resolve([]),
     taskRepo?.loadRecurringSeries?.() ?? Promise.resolve([]),
+    wallPinRepo?.listPins?.() ?? Promise.resolve([]),
   ]);
 
   return {
@@ -134,6 +138,7 @@ async function gatherFromCloud(repos) {
     momentCategories,
     habits,
     recurringSeries,
+    wallPins,
   };
 }
 
@@ -148,6 +153,7 @@ function gatherFromLocal(local = {}) {
     momentCategories: Array.isArray(local.momentCategories) ? local.momentCategories : [],
     habits: Array.isArray(local.habits) ? local.habits : [],
     recurringSeries: Array.isArray(local.recurringSeries) ? local.recurringSeries : [],
+    wallPins: Array.isArray(local.wallPins) ? local.wallPins : [],
   };
 }
 

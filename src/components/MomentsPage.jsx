@@ -25,7 +25,7 @@ function readLocalCategories() {
   return stored.length ? stored : DEFAULT_CATEGORIES;
 }
 
-export default function MomentsPage({ user, onMomentsChanged, initialMoments = [] }) {
+export default function MomentsPage({ user, onMomentsChanged, initialMoments = [], wallPinnedIds = null, onToggleWallPin = null }) {
   const seeded = Array.isArray(initialMoments) ? initialMoments : [];
   const [moments, setMoments] = useState(seeded);
   const [categories, setCategories] = useState(readLocalCategories);
@@ -268,6 +268,8 @@ export default function MomentsPage({ user, onMomentsChanged, initialMoments = [
                 onDelete={handleDeleteMoment}
                 onSaveEdit={(updates) => handleSaveEdit(moment.id, updates)}
                 onCancelEdit={handleCancelEdit}
+                wallPinned={!!(wallPinnedIds && wallPinnedIds.has && wallPinnedIds.has(`moment:${moment.id}`))}
+                onToggleWallPin={onToggleWallPin}
               />
             ))
           )}

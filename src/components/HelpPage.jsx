@@ -20,6 +20,7 @@ import {
   Target,
   Flame,
   Pin,
+  LayoutGrid,
   Share2,
   Settings,
 } from "lucide-react";
@@ -68,6 +69,7 @@ export default function HelpPage({ open, onClose, pomodoroEnabled = true }) {
     { id: "notes", label: "Notes", icon: FileText },
     { id: "journal", label: "Journal", icon: BookOpenText },
     { id: "moments", label: "Moments", icon: Sparkles },
+    { id: "wall", label: "Wall", icon: LayoutGrid },
     { id: "habits", label: "Habits", icon: Target },
     { id: "shortcuts", label: "Shortcuts", icon: Keyboard },
     { id: "features", label: "Features", icon: Info },
@@ -100,7 +102,7 @@ export default function HelpPage({ open, onClose, pomodoroEnabled = true }) {
           Welcome to CalDo
         </h1>
         <p className="text-slate-600 dark:text-slate-300 max-w-md mx-auto">
-          Your personal calendar, tasks, notes, journal, moments, and habits in one place.
+          Your personal calendar, tasks, notes, journal, moments, wall, and habits in one place.
           Press <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-xs">{searchShortcut}</kbd> to search,
           or <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-xs">?</kbd> anytime for this guide.
         </p>
@@ -154,6 +156,16 @@ export default function HelpPage({ open, onClose, pomodoroEnabled = true }) {
           <h3 className="font-semibold text-slate-900 dark:text-slate-100 mb-2">Habits</h3>
           <p className="text-sm text-slate-600 dark:text-slate-300">
             Track daily habits with a rolling 7-day history
+          </p>
+        </div>
+
+        <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+          <div className="inline-flex items-center justify-center w-10 h-10 rounded-lg bg-violet-100 dark:bg-violet-900/30 mb-3">
+            <LayoutGrid size={20} className="text-violet-600 dark:text-violet-400" />
+          </div>
+          <h3 className="font-semibold text-slate-900 dark:text-slate-100 mb-2">Wall</h3>
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            Pin notes, moments, tasks, and journal entries you want to keep in view
           </p>
         </div>
 
@@ -587,6 +599,37 @@ export default function HelpPage({ open, onClose, pomodoroEnabled = true }) {
     </div>
   );
 
+  const renderWall = () => (
+    <div className="space-y-6">
+      <div className="text-center">
+        <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100 mb-4">Wall</h2>
+        <p className="text-slate-600 dark:text-slate-300 mb-6">
+          Keep selected notes, moments, tasks, and journal entries in one place. Pinning does not create a copy.
+        </p>
+      </div>
+      <div className="space-y-3">
+        <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+          <div className="font-medium text-slate-900 dark:text-slate-100 mb-2">Pin to wall</div>
+          <div className="text-sm text-slate-600 dark:text-slate-300">
+            Use Pin to wall on a note, moment, task, or journal entry, or choose Pin to wall on the Wall page.
+          </div>
+        </div>
+        <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+          <div className="font-medium text-slate-900 dark:text-slate-100 mb-2">Open and unpin</div>
+          <div className="text-sm text-slate-600 dark:text-slate-300">
+            Open a card to go back to the original item. Unpin removes it from the Wall and leaves the original in place. Drag a card to rearrange the wall, and use the palette icon to change the paper.
+          </div>
+        </div>
+        <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+          <div className="font-medium text-slate-900 dark:text-slate-100 mb-2">Tasks on the Wall</div>
+          <div className="text-sm text-slate-600 dark:text-slate-300">
+            A pinned task can be marked done from the Wall and stays there until you unpin it.
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
   const renderMoments = () => (
     <div className="space-y-6">
       <div className="text-center">
@@ -810,6 +853,7 @@ export default function HelpPage({ open, onClose, pomodoroEnabled = true }) {
           <div className="text-sm text-slate-600 dark:text-slate-300 space-y-2">
             <ul className="list-disc pl-5 space-y-1">
               <li><strong>Moments:</strong> short mood-tagged posts with categories</li>
+              <li><strong>Wall:</strong> pins of notes, moments, tasks, and journal entries</li>
               <li><strong>Habits:</strong> daily check-offs with a 7-day history</li>
             </ul>
           </div>
@@ -942,6 +986,8 @@ export default function HelpPage({ open, onClose, pomodoroEnabled = true }) {
         return renderJournal();
       case "moments":
         return renderMoments();
+      case "wall":
+        return renderWall();
       case "habits":
         return renderHabits();
       case "shortcuts":

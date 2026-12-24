@@ -1,6 +1,6 @@
 import React from "react";
 import { motion } from "framer-motion";
-import { Home, CheckSquare, StickyNote, Sparkles, Target, BookOpenText, Settings, ChevronLeft, BarChart3 } from "lucide-react";
+import { Home, CheckSquare, StickyNote, Sparkles, Target, BookOpenText, Settings, ChevronLeft, BarChart3, LayoutGrid } from "lucide-react";
 import Logo from "./Logo.jsx";
 
 const PAGES = [
@@ -9,6 +9,7 @@ const PAGES = [
   { key: "notes", label: "Notes", icon: StickyNote },
   { key: "journal", label: "Journal", icon: BookOpenText },
   { key: "moments", label: "Moments", icon: Sparkles },
+  { key: "wall", label: "Wall", icon: LayoutGrid },
   { key: "habits", label: "Habits", icon: Target },
 ];
 

@@ -18,6 +18,8 @@ export default function MissedTasksDrawer({
   density = 'normal',
   scope = 'month',
   recurringSeries = [],
+  onToggleWallPin = null,
+  wallPinnedIds = null,
 }) {
   return (
     <AnimatePresence>
@@ -61,6 +63,8 @@ export default function MissedTasksDrawer({
               onAddSubtask={onAddSubtask}
               onToggleSubtask={onToggleSubtask}
               onDeleteSubtask={onDeleteSubtask}
+              onToggleWallPin={onToggleWallPin}
+              wallPinnedIds={wallPinnedIds}
               fullHeight
               showDueDate
               density={density}

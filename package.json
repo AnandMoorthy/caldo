@@ -13,7 +13,8 @@
     "test:sync": "node src/utils/syncMerge.test.js && node src/utils/localFirstCollections.test.js",
     "test:recurrence": "node src/utils/recurrence.test.js",
     "test:overview": "node src/utils/periodOverview.test.js",
-    "test:pomodoro": "node src/utils/pomodoroStats.test.js && node src/utils/pomodoroTimes.test.js"
+    "test:pomodoro": "node src/utils/pomodoroStats.test.js && node src/utils/pomodoroTimes.test.js",
+    "test:wall": "node src/utils/wallPins.test.js"
   },
   "dependencies": {
     "@tiptap/extension-code-block-lowlight": "^3.4.1",
