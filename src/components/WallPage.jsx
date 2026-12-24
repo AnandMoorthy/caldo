@@ -6,6 +6,7 @@ import {
   CheckSquare,
   ChevronLeft,
   ChevronRight,
+  Palette,
   Pin,
   Sparkles,
   StickyNote,
@@ -197,17 +198,14 @@ export default function WallPage({
           <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-slate-500 dark:text-slate-400">
             {cards.length === 1 ? "1 pin" : `${cards.length} pins`}
           </p>
-          <h1 className="mt-1 font-serif text-4xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 sm:text-5xl">
+          <h1 className="mt-1 font-serif text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 sm:text-3xl">
             Wall
           </h1>
-          <p className="mt-1 max-w-sm text-sm text-slate-600 dark:text-slate-300">
-            Notes, moments, tasks, and journal pages stay pinned here. The originals stay where they are.
+          <p className="mt-1 max-w-xs text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+            Keep a few notes, tasks, and pages in view. The originals stay put.
           </p>
-          {cards.length > 0 ? (
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              {cards.length > 1 ? "Drag a card to rearrange the wall. " : ""}
-              Use the color dot to change a note.
-            </p>
+          {cards.length > 1 ? (
+            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Drag a card to rearrange the wall.</p>
           ) : null}
         </div>
         <button
@@ -355,10 +353,9 @@ export default function WallPage({
                     aria-label={`Change color of ${card.title || meta.label}`}
                     aria-expanded={colorOpen}
                     onClick={() => setColorPinId(colorOpen ? null : card.pin.id)}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-full px-1.5 text-xs font-semibold hover:bg-black/5"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full opacity-90 hover:bg-black/5 hover:opacity-100"
                   >
-                    <span className="h-4 w-4 rounded-full border-2 border-black/35 shadow-sm" style={{ background: paper.paper }} />
-                    Color
+                    <Palette size={16} strokeWidth={2.25} />
                   </button>
                   {card.pin.itemType === "task" && card.item ? (
                     <button
