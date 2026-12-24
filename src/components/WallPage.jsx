@@ -82,10 +82,9 @@ function moveWallGhost(drag, x, y) {
 
 function PushPin({ color }) {
   return (
-    <span className="wall-pushpin" style={{ "--wall-pin-color": color }} aria-hidden>
+    <span className="wall-pushpin" aria-hidden>
+      <span className="wall-pushpin-head" style={{ background: color }} />
       <span className="wall-pushpin-needle" />
-      <span className="wall-pushpin-head" />
-      <span className="wall-pushpin-shine" />
     </span>
   );
 }
