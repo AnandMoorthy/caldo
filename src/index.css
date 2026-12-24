@@ -256,6 +256,23 @@ button, a, [role="button"], input, select, textarea { touch-action: manipulation
     0 4px 8px rgba(48, 28, 10, 0.16);
 }
 
+.wall-unpin {
+  opacity: 0.85;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wall-unpin {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .wall-pin-card:hover .wall-unpin,
+  .wall-pin-card:focus-within .wall-unpin {
+    opacity: 0.85;
+    pointer-events: auto;
+  }
+}
+
 .wall-pushpin {
   position: absolute;
   left: 50%;

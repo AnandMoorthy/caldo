@@ -5,11 +5,11 @@ import Logo from "./Logo.jsx";
 
 const PAGES = [
   { key: "home", label: "Home", icon: Home },
+  { key: "wall", label: "Wall", icon: LayoutGrid },
   { key: "tasks", label: "Tasks", icon: CheckSquare },
   { key: "notes", label: "Notes", icon: StickyNote },
   { key: "journal", label: "Journal", icon: BookOpenText },
   { key: "moments", label: "Moments", icon: Sparkles },
-  { key: "wall", label: "Wall", icon: LayoutGrid },
   { key: "habits", label: "Habits", icon: Target },
 ];
 

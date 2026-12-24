@@ -3,9 +3,12 @@ import Masonry from "react-masonry-css";
 import { format, parseISO } from "date-fns";
 import {
   BookOpenText,
+  Check,
   CheckSquare,
   Palette,
   Pin,
+  PinOff,
+  Plus,
   Sparkles,
   StickyNote,
 } from "lucide-react";
@@ -362,7 +365,6 @@ export default function WallPage({
                           aria-pressed={selected}
                           onClick={() => {
                             onChangeColor && onChangeColor(card.pin.id, color.id);
-                            setColorPinId(null);
                           }}
                           className={`h-6 w-6 rounded-full border ${selected ? "border-slate-800 ring-2 ring-slate-800/30" : "border-black/10"}`}
                           style={{ background: color.paper }}
@@ -371,10 +373,12 @@ export default function WallPage({
                     })}
                     <label
                       data-wall-action="color"
-                      className={`relative inline-flex h-6 w-6 cursor-pointer items-center justify-center overflow-hidden rounded-full border ${paper.id.startsWith("#") ? "border-slate-800 ring-2 ring-slate-800/30" : "border-black/10"}`}
-                      style={{ background: "conic-gradient(#ef4444, #eab308, #22c55e, #3b82f6, #a855f7, #ef4444)" }}
+                      className={`relative inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border ${paper.id.startsWith("#") ? "border-slate-800 ring-2 ring-slate-800/30" : "border-black/15"}`}
+                      style={{ background: paper.id.startsWith("#") ? paper.paper : "#fffdf8" }}
                       aria-label="Custom paper color"
+                      title="Custom color"
                     >
+                      <Plus size={12} strokeWidth={2.4} className={paper.id.startsWith("#") ? "text-current opacity-80" : "text-slate-600"} />
                       <input
                         type="color"
                         data-wall-action="color"
@@ -405,21 +409,23 @@ export default function WallPage({
                       type="button"
                       onClick={() => onToggleTask && onToggleTask(card.item)}
                       data-wall-action="done"
-                      className="inline-flex h-10 items-center gap-1.5 rounded-full px-2 text-xs font-semibold hover:bg-black/5 sm:h-8"
+                      aria-label={card.done ? "Mark not done" : "Mark done"}
+                      aria-pressed={card.done}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-full opacity-70 hover:bg-black/5 hover:opacity-100"
                     >
-                      <span className={`inline-flex h-4 w-4 items-center justify-center rounded-sm border-2 ${card.done ? "border-current bg-black/20 text-white" : "border-current bg-white/70"}`}>
-                        {card.done ? "✓" : ""}
+                      <span className={`inline-flex h-3.5 w-3.5 items-center justify-center rounded-[3px] border ${card.done ? "border-current bg-black/15" : "border-current/70 bg-white/50"}`}>
+                        {card.done ? <Check size={10} strokeWidth={3} /> : null}
                       </span>
-                      {card.done ? "Done" : "Mark done"}
                     </button>
                   ) : null}
                   <button
                     type="button"
                     onClick={() => onTogglePin && onTogglePin(card.pin.itemType, card.item || { id: card.pin.itemId, dateKey: card.pin.dateKey })}
                     data-wall-action="unpin"
-                    className="ml-auto inline-flex h-8 items-center rounded-full px-2 text-xs font-semibold opacity-90 hover:bg-black/5 hover:opacity-100"
+                    aria-label={`Unpin ${card.title || meta.label}`}
+                    className="wall-unpin ml-auto inline-flex h-8 w-8 items-center justify-center rounded-full opacity-80 hover:bg-black/5 hover:opacity-100"
                   >
-                    Unpin
+                    <PinOff size={15} strokeWidth={2.1} />
                   </button>
                 </div>
               </article>

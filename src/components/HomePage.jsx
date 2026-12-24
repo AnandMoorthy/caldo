@@ -22,6 +22,14 @@ import { formatFocusDuration } from "../utils/pomodoroStats.js";
 
 const PILLARS = [
   {
+    key: "wall",
+    label: "Wall",
+    blurb: "Pin notes, moments, tasks, and journal entries you want to keep in view.",
+    icon: LayoutGrid,
+    tint: "bg-violet-500",
+    soft: "bg-violet-50 dark:bg-violet-950/40",
+  },
+  {
     key: "tasks",
     label: "Tasks & Calendar",
     blurb: "Day, week, month, and year views with priorities, subtasks, and recurring work.",
@@ -52,14 +60,6 @@ const PILLARS = [
     icon: Sparkles,
     tint: "bg-pink-500",
     soft: "bg-pink-50 dark:bg-pink-950/40",
-  },
-  {
-    key: "wall",
-    label: "Wall",
-    blurb: "Pin notes, moments, tasks, and journal entries you want to keep in view.",
-    icon: LayoutGrid,
-    tint: "bg-violet-500",
-    soft: "bg-violet-50 dark:bg-violet-950/40",
   },
   {
     key: "habits",
