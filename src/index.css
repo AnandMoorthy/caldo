@@ -54,6 +54,22 @@ body {
 .content-pb { padding-bottom: var(--content-pb); }
 .drawer-safe-footer { padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px)); }
 
+/* Phone tab island: keep labels readable and allow a sideways swipe. */
+.mobile-nav-scroller {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  touch-action: pan-x;
+}
+.mobile-nav-scroller::-webkit-scrollbar {
+  display: none;
+}
+.mobile-nav-scroller button {
+  touch-action: pan-x;
+}
+
 /* Header spacing: shell owns safe-area; header only needs breathing room on phones */
 .header-top-spacing {
   padding-top: 0.75rem;
