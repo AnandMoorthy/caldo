@@ -14,6 +14,36 @@ export const WALL_NOTE_COLORS = [
 ];
 
 const WALL_NOTE_COLOR_IDS = new Set(WALL_NOTE_COLORS.map((color) => color.id));
+const WALL_HEX_COLOR = /^#[0-9a-f]{6}$/;
+
+export function normalizeWallColor(value) {
+  const raw = String(value || "").trim().toLowerCase();
+  if (WALL_NOTE_COLOR_IDS.has(raw) || WALL_HEX_COLOR.test(raw)) return raw;
+  return "";
+}
+
+function hexChannel(hex, start) {
+  return parseInt(hex.slice(start, start + 2), 16);
+}
+
+function customWallColor(hex) {
+  const r = hexChannel(hex, 1);
+  const g = hexChannel(hex, 3);
+  const b = hexChannel(hex, 5);
+  const luma = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  const shade = (amount) => {
+    const mix = (channel) => Math.max(0, Math.min(255, Math.round(channel + amount)));
+    return `#${[mix(r), mix(g), mix(b)].map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
+  };
+  return {
+    id: hex,
+    label: "Custom",
+    paper: hex,
+    text: luma > 0.62 ? "#2c2416" : "#fffaf2",
+    tape: `rgba(${r}, ${g}, ${b}, 0.55)`,
+    pin: luma > 0.45 ? shade(-70) : shade(50),
+  };
+}
 
 export const WALL_TYPE_COLOR = {
   note: "lemon",
@@ -23,8 +53,10 @@ export const WALL_TYPE_COLOR = {
 };
 
 export function wallNoteColor(pin) {
-  const chosen = WALL_NOTE_COLOR_IDS.has(pin?.color) ? pin.color : WALL_TYPE_COLOR[pin?.itemType] || "lemon";
-  return WALL_NOTE_COLORS.find((color) => color.id === chosen) || WALL_NOTE_COLORS[0];
+  const chosen = normalizeWallColor(pin?.color);
+  if (WALL_HEX_COLOR.test(chosen)) return customWallColor(chosen);
+  const named = chosen || WALL_TYPE_COLOR[pin?.itemType] || "lemon";
+  return WALL_NOTE_COLORS.find((color) => color.id === named) || WALL_NOTE_COLORS[0];
 }
 
 const DAY_NOTE_ID = "day_note";
@@ -58,7 +90,7 @@ export function normalizeWallPin(pin) {
     order: Number.isFinite(order) ? order : 0,
     previewTitle: String(pin.previewTitle || ""),
     previewText: String(pin.previewText || ""),
-    color: WALL_NOTE_COLOR_IDS.has(pin.color) ? pin.color : "",
+    color: normalizeWallColor(pin.color),
     createdAt: pin.createdAt || null,
     updatedAt: pin.updatedAt || pin.createdAt || null,
   };
@@ -264,7 +296,7 @@ export function pruneWallPins(pins, sources = {}) {
 }
 
 export function setWallPinColor(pins, pinId, color) {
-  const nextColor = WALL_NOTE_COLOR_IDS.has(color) ? color : "";
+  const nextColor = normalizeWallColor(color);
   const now = new Date().toISOString();
   return normalizeWallPins(pins).map((pin) => {
     if (pin.id !== pinId || pin.color === nextColor) return pin;

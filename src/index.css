@@ -216,17 +216,34 @@ button, a, [role="button"], input, select, textarea { touch-action: manipulation
   background-position: 0 0, 0 2.7rem;
 }
 
+.wall-pin-slot {
+  position: relative;
+}
+
 .wall-pin-dragging {
   cursor: grabbing;
-  opacity: 0.62;
+  opacity: 0.28;
   z-index: 6;
   pointer-events: none;
 }
 
+.wall-pin-ghost {
+  margin: 0;
+  cursor: grabbing;
+  pointer-events: none;
+  transform: rotate(-1.5deg) scale(1.04);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.55) inset,
+    0 22px 36px rgba(48, 28, 10, 0.28),
+    0 6px 12px rgba(48, 28, 10, 0.16);
+}
+
 .wall-pin-drop {
-  outline: 2px dashed rgb(var(--c-indigo-500));
-  outline-offset: 4px;
   z-index: 4;
+  box-shadow:
+    0 0 0 2px rgb(var(--c-indigo-400)),
+    0 1px 0 rgba(255, 255, 255, 0.55) inset,
+    0 14px 22px rgba(48, 28, 10, 0.22);
 }
 
 .wall-pin-card:hover,
@@ -270,23 +287,10 @@ button, a, [role="button"], input, select, textarea { touch-action: manipulation
   background: linear-gradient(#d6d3d1, #78716c);
 }
 
-@media (min-width: 640px) {
-  .wall-pin-tools {
-    opacity: 0;
-    transition: opacity 140ms ease;
-  }
-
-  .wall-pin-card:hover .wall-pin-tools,
-  .wall-pin-card:focus-within .wall-pin-tools {
-    opacity: 1;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .wall-pin-card,
   .wall-pin-card:hover,
-  .wall-pin-card:focus-within,
-  .wall-pin-tools {
+  .wall-pin-card:focus-within {
     transition: none;
   }
 

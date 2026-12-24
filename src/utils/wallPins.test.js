@@ -126,6 +126,10 @@ const task = { id: "t1", title: "Call mom", notes: "After lunch", dateKey: "2026
   assert(wallNoteColor(colored[0]).paper === "#d4ebfb", "a chosen color replaces the type paper");
   const rejected = normalizeWallPins([{ ...colored[0], color: "neon" }]);
   assert(rejected[0].color === "", "an unknown paper color is dropped");
+  const custom = setWallPinColor(colored, "note:n1", "#336699");
+  assert(custom[0].color === "#336699", "a custom hex paper color is stored");
+  assert(wallNoteColor(custom[0]).paper === "#336699", "a custom hex color becomes the paper");
+  assert(wallNoteColor(custom[0]).text === "#fffaf2", "dark custom paper uses light text");
 }
 
 {
